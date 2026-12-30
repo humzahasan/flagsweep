@@ -32,8 +32,7 @@ CREATE TABLE IF NOT EXISTS runs (
   check_result  TEXT,
   branch        TEXT,
   pr_url        TEXT,
-  created_at    TEXT NOT NULL,
-  finished_at   TEXT
+  created_at    TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS runs_by_sweep ON runs (sweep_id, state);
 CREATE TABLE IF NOT EXISTS events (
@@ -55,10 +54,10 @@ CREATE TABLE IF NOT EXISTS eval_tries (
   run_id        TEXT PRIMARY KEY REFERENCES runs(id),
   agent_version TEXT NOT NULL,
   case_id       TEXT NOT NULL,
-  attempt       INTEGER NOT NULL,
+  try_number    INTEGER NOT NULL,
   passed        INTEGER NOT NULL,
   checks        TEXT NOT NULL,
-  UNIQUE (agent_version, case_id, attempt)
+  UNIQUE (agent_version, case_id, try_number)
 );
 `
 
@@ -88,7 +87,6 @@ const toRun = (r: Row): Run => ({
   branch: r.branch as string | null,
   prUrl: r.pr_url as string | null,
   createdAt: r.created_at as string,
-  finishedAt: r.finished_at as string | null,
 })
 
 const toEvent = (r: Row): RunEvent => ({
@@ -123,7 +121,6 @@ const columns: Partial<Record<keyof Run, string>> = {
   check: 'check_result',
   branch: 'branch',
   prUrl: 'pr_url',
-  finishedAt: 'finished_at',
 }
 
 export type NewRun = Pick<Run, 'flag'> & Partial<Pick<Run, 'kind' | 'sweepId' | 'rollout' | 'age'>>
@@ -190,8 +187,7 @@ export class Store {
     const moved = this.db.transaction(() => {
       const current = this.run(id)
       if (!current || !from.includes(current.state)) return false
-      const ended = to !== 'queued' && to !== 'running' && to !== 'review'
-      this.updateRun(id, { ...change, state: to, ...(ended ? { finishedAt: now() } : {}) })
+      this.updateRun(id, { ...change, state: to })
       return true
     })()
     if (!moved) return null
@@ -244,7 +240,7 @@ export class Store {
   sweep(id: string): Sweep | null {
     const row = this.db.prepare('SELECT * FROM sweeps WHERE id = ?').get(id) as Row | undefined
     if (!row) return null
-    const counts: Sweep['counts'] = { queued: 0, running: 0, review: 0, pr_open: 0, left: 0, handed: 0, rejected: 0 }
+    const counts: Sweep['counts'] = { queued: 0, running: 0, review: 0, approved: 0, left: 0, handed: 0, rejected: 0 }
     let cost = 0
     const groups = this.db
       .prepare('SELECT state, count(*) AS n, sum(cost) AS cost FROM runs WHERE sweep_id = ? GROUP BY state')
@@ -282,14 +278,14 @@ export class Store {
   evalTries(): (EvalTry & { agentVersion: string })[] {
     const rows = this.db
       .prepare(
-        `SELECT t.agent_version, t.case_id, t.attempt, t.run_id, t.passed, t.checks, runs.cost
-         FROM eval_tries t JOIN runs ON runs.id = t.run_id ORDER BY t.attempt`,
+        `SELECT t.agent_version, t.case_id, t.try_number, t.run_id, t.passed, t.checks, runs.cost
+         FROM eval_tries t JOIN runs ON runs.id = t.run_id ORDER BY t.try_number`,
       )
       .all() as Row[]
     return rows.map((r) => ({
       agentVersion: r.agent_version as string,
       caseId: r.case_id as string,
-      attempt: r.attempt as number,
+      tryNumber: r.try_number as number,
       runId: r.run_id as string,
       passed: r.passed === 1,
       checks: parse<EvalTry['checks']>(r.checks)!,
@@ -299,8 +295,8 @@ export class Store {
 
   saveEvalTry(agentVersion: string, result: Omit<EvalTry, 'cost'>): void {
     this.db
-      .prepare('INSERT INTO eval_tries (run_id, agent_version, case_id, attempt, passed, checks) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(result.runId, agentVersion, result.caseId, result.attempt, result.passed ? 1 : 0, json(result.checks))
+      .prepare('INSERT INTO eval_tries (run_id, agent_version, case_id, try_number, passed, checks) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(result.runId, agentVersion, result.caseId, result.tryNumber, result.passed ? 1 : 0, json(result.checks))
   }
 
   close() {

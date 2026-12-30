@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react'
-import { api, useApi, type Flag, type FlagsView, type Group, type Run, type Settings, type Site } from './api.ts'
+import { useApi, type Flag, type FlagsView, type Group, type Run, type Settings, type Site } from './api.ts'
+import { isOpen, startRun } from './runs.ts'
 import { Sweep } from './Sweep.tsx'
 import { AgeText, Notice, rolloutText, StateBadge } from './ui.tsx'
 import './flags.css'
@@ -41,15 +42,9 @@ function Flags({ list, settings, runs }: Props & { list: FlagsView }) {
   const [search, setSearch] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
 
-  /** Starts a run and opens it. */
-  async function start(path: string, body: object) {
+  const start = (...run: Parameters<typeof startRun>) => {
     setProblem(null)
-    try {
-      const run = await api<Run>(path, body)
-      location.hash = `#/runs/${run.id}`
-    } catch (e) {
-      setProblem((e as Error).message)
-    }
+    return startRun(...run).catch((e: Error) => setProblem(e.message))
   }
 
   if (!list.flags.length) {
@@ -69,15 +64,14 @@ function Flags({ list, settings, runs }: Props & { list: FlagsView }) {
 
   // The list is newest first, so the first run found for a flag is its latest.
   const latest = (match: (run: Run) => boolean) => runs?.find(match)
-  const unusedRun = latest((r) => r.kind === 'unused' && ['queued', 'running', 'review'].includes(r.state))
+  const unusedRun = latest((r) => r.kind === 'unused' && isOpen(r))
   const old = list.removableUnused.length
   const actions = (flag: Flag) => {
     const run = latest((r) => r.kind === 'agent' && r.flag === flag.name)
-    const open = run && ['queued', 'running', 'review'].includes(run.state)
     return (
       <>
         {run && <a href={`#/runs/${run.id}`} aria-label={`Open the latest run for ${flag.name}`}><StateBadge state={run.state} /></a>}
-        {!open && (
+        {!(run && isOpen(run)) && (
           <button className="link small" disabled={!settings?.model} onClick={() => void start('/runs', { flag: flag.name })}
             aria-label={`${run ? 'Run again' : 'Start run'} for ${flag.name}`}>
             {run ? 'Run again' : 'Start run'}

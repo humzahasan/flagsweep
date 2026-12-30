@@ -40,7 +40,7 @@ test('one diff removes the old unused entries, with no model and no other change
   expect((await post(app, '/api/runs/unused')).json().error).toMatch(/already a diff/)
 
   const approved = (await post(app, `/api/runs/${run.id}/approve`)).json<Run>()
-  expect(approved).toMatchObject({ state: 'pr_open', branch: 'flagsweep/remove-unused-flags' })
+  expect(approved).toMatchObject({ state: 'approved', branch: 'flagsweep/remove-unused-flags' })
   expect(git(target, 'show', `${approved.branch}:flags.json`)).toBe(flagFile(''))
   expect(git(target, 'diff', '--name-only', 'main', approved.branch!).trim()).toBe('flags.json')
 })

@@ -1,6 +1,14 @@
 import { useCallback, useRef, useState } from 'react'
 import { api, useApi, useLive, type Run, type RunDetail, type RunEvent } from './api.ts'
 
+export const isOpen = (run: Run) => ['queued', 'running', 'review'].includes(run.state)
+
+/** Starts a run and opens it. */
+export async function startRun(path: '/runs' | '/runs/unused', body: object): Promise<void> {
+  const run = await api<Run>(path, body)
+  location.hash = `#/runs/${run.id}`
+}
+
 /** Every run, newest first, kept up to date by the live stream. */
 export function useRuns() {
   const [runs, setRuns] = useState<Run[] | null>(null)

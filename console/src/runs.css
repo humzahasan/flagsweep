@@ -15,6 +15,7 @@
 .run-detail h1 { overflow-wrap: anywhere; }
 .run-detail h1 code { font-weight: 600; }
 .back { display: none; }
+.back.always { display: inline-block; margin-bottom: 14px; text-underline-offset: 3px; }
 .facts { display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 16px 0 22px; }
 .facts dt { font-size: 13px; color: var(--quiet); }
 .decision { padding: 14px 0; border-top: 1px solid var(--line); }

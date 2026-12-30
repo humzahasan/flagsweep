@@ -1,10 +1,10 @@
-import { UserError } from '../app.ts'
+import { UserError } from '../errors.ts'
 
 export type GitHub = {
   /** owner/name */
   repo: string
   token: string
-  /** Differs from github.com's API only in tests and on a company server. */
+  /** Only tests use another address. */
   api: string
 }
 

@@ -13,7 +13,7 @@ describe('approving with a GitHub token', () => {
 
     for (const { status, body } of [first, second, third]) {
       expect(status).toBe(200)
-      expect(body).toMatchObject({ state: 'pr_open', prUrl: 'https://github.com/acme/shop/pull/1', branch: 'flagsweep/remove-new-table' })
+      expect(body).toMatchObject({ state: 'approved', prUrl: 'https://github.com/acme/shop/pull/1', branch: 'flagsweep/remove-new-table' })
     }
     const opened = github.requests.filter((r) => r.method === 'POST')
     expect(opened).toHaveLength(1)
@@ -52,7 +52,7 @@ describe('approving with a GitHub token', () => {
     github.state.fail = null
     const { body } = await approve()
 
-    expect(body).toMatchObject({ state: 'pr_open', branch: 'flagsweep/remove-new-table' })
+    expect(body).toMatchObject({ state: 'approved', branch: 'flagsweep/remove-new-table' })
     expect(git(github.bare, 'branch', '--list', 'flagsweep/*').trim().split('\n')).toHaveLength(1)
   })
 })

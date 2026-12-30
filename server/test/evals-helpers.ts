@@ -32,10 +32,10 @@ export function frozenApp() {
   })
   afterAll(() => bench.remove())
 
-  let attempt = 0
+  let tryNumber = 0
   return async (id: string, answer: Answer | ModelClient): Promise<EvalTry> => {
     const model = 'next' in answer ? answer : answering({ [id]: answer })
-    const outcome = await tryCase({ config: bench.config, store, model }, model, bench, cases.find((c) => c.id === id)!, ++attempt)
+    const outcome = await tryCase({ config: bench.config, store, model }, model, bench, cases.find((c) => c.id === id)!, ++tryNumber)
     if (!('try' in outcome)) throw new Error(outcome.stopped.reason)
     return outcome.try
   }

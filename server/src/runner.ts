@@ -1,14 +1,15 @@
 import { runAgent, versionOf } from './agent/loop.ts'
 import { Workspace } from './agent/workspace.ts'
-import { UserError, type Deps } from './app.ts'
+import type { Deps } from './app.ts'
+import { noModel, UserError } from './errors.ts'
 import { listFlags } from './flags/index.ts'
 import { headCommit } from './git.ts'
 import type { FlagList, Run, RunState, Sweep, SweepStatus } from './types.ts'
 import { removeUnused } from './unused.ts'
 
 const open: RunState[] = ['queued', 'running', 'review']
-/** A person has answered these, or will. */
-const settled: RunState[] = [...open, 'pr_open', 'rejected']
+/** A person has answered these, or will, so a sweep leaves their flags out. */
+const skippedBySweep: RunState[] = [...open, 'approved', 'rejected']
 
 /** Starts runs, keeps a fixed number of them going at once, and holds a sweep to its cost limit. */
 export class Runner {
@@ -39,7 +40,7 @@ export class Runner {
     const { store } = this.deps
     const list = await this.list()
     const flag = list.flags.find((f) => f.name === flagName)
-    if (!flag) throw new UserError(`There is no flag called "${flagName}"`, 404)
+    if (!flag) throw new UserError(`There is no flag called “${flagName}”. Reload the Flags page to see the flags there are now.`, 404)
     const current = store.runs().find((r) => r.kind === 'agent' && r.flag === flagName && open.includes(r.state))
     if (current?.state === 'queued' && current.sweepId && store.sweep(current.sweepId)?.state === 'paused' && !this.queue.includes(current.id)) {
       return this.enqueue(current)
@@ -51,7 +52,7 @@ export class Runner {
   /** One diff for every unused entry that is old enough. It needs no model. */
   async startUnused(): Promise<Run> {
     const list = await this.list()
-    if (!list.removableUnused.length) throw new UserError(`No unused entry is ${list.staleDays} or more days old.`, 409)
+    if (!list.removableUnused.length) throw new UserError(`No unused entry is ${list.staleDays} or more days old, so there is nothing to remove yet.`, 409)
     if (this.lastUnused(open)) throw new UserError('There is already a diff with unused entries. Finish that one first.', 409)
     return this.removeUnused(list, null)
   }
@@ -66,7 +67,7 @@ export class Runner {
     const head = await headCommit(this.deps.config.target)
     const newest = new Map<string, Run>()
     for (const run of this.deps.store.runs()) if (run.kind === 'agent' && !newest.has(run.flag)) newest.set(run.flag, run)
-    const answered = (run: Run) => settled.includes(run.state) || (!run.stopped && head !== null && run.baseCommit === head)
+    const answered = (run: Run) => skippedBySweep.includes(run.state) || (!run.stopped && head !== null && run.baseCommit === head)
     return list.flags.filter((f) => f.group === 'run' && !(newest.has(f.name) && answered(newest.get(f.name)!))).map((f) => f.name)
   }
 
@@ -219,7 +220,7 @@ export class Runner {
   /** False when a person already has, or already answered, a diff with every one of these entries. */
   private needsUnusedDiff(list: FlagList): boolean {
     if (!list.removableUnused.length || this.lastUnused(open)) return false
-    const last = this.lastUnused(settled)
+    const last = this.lastUnused(skippedBySweep)
     if (!last) return true
     const event = this.deps.store.events({ runId: last.id }).find((e) => e.name === 'remove_entries')
     const seen = new Set((event?.input as { entries: string[] } | undefined)?.entries)
@@ -227,7 +228,7 @@ export class Runner {
   }
 
   private needModel(): void {
-    if (!this.deps.model) throw new UserError(this.deps.modelProblem ?? 'No model is set up', 409)
+    if (!this.deps.model) throw new UserError(this.deps.modelProblem ?? noModel, 409)
   }
 
   private list(): Promise<FlagList> {

@@ -12,7 +12,7 @@ describe('a run that cannot finish goes to a person', () => {
     ['when the provider fails', { script: [{ fail: new ModelError('Google did not accept the API key.') }] }, 'did not accept the API key'],
     ['when the model declines', { script: [{ stop: 'refusal' }] }, 'declined'],
     ['when the answer is cut off', { script: [{ stop: 'length' }] }, 'cut off'],
-    ['when a tool is too slow', { script: goodRun, timeouts: { model: 5000, tool: 5000, typecheck: 1 } }, 'propose_change took longer than 1 milliseconds'],
+    ['when a tool is too slow', { script: goodRun, timeouts: { model: 5000, tool: 5000, typecheck: 1 } }, 'Editing the copy took longer than 1 milliseconds'],
   ])('%s', async (_, options, reason) => {
     const { run } = await runFlag(start(options).app, 'new-table')
     expect(run).toMatchObject({ state: 'handed', decision: 'hand_over', diff: null })

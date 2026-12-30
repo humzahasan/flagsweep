@@ -6,7 +6,8 @@ import { checkCode, newErrors } from '../agent/check.ts'
 import { mayRemove, rightBranch } from '../agent/policy.ts'
 import { readsOf } from '../agent/tools.ts'
 import { linkPackages } from '../agent/workspace.ts'
-import { UserError, type Deps } from '../app.ts'
+import type { Deps } from '../app.ts'
+import { UserError } from '../errors.ts'
 import type { Config } from '../config.ts'
 import { listFlags } from '../flags/index.ts'
 import { git, repoRoot } from '../git.ts'
@@ -58,7 +59,7 @@ export class Reviewer {
 
   private inReview(id: string): Run {
     const run = this.deps.store.run(id)
-    if (!run) throw new UserError('There is no run with this id', 404)
+    if (!run) throw new UserError('This run doesn’t exist any more. Pick another one on the Runs page.', 404)
     // Its diff belongs to the frozen copy of the sample app, not to the target.
     if (run.kind === 'eval') throw new UserError('An eval run is only scored, so there is nothing to review.', 409)
     if (run.state !== 'review') throw new UserError('This run isn’t waiting for a review.', 409)
@@ -67,7 +68,7 @@ export class Reviewer {
 
   private async apply(id: string): Promise<Run> {
     const { store } = this.deps
-    if (store.run(id)?.state === 'pr_open') return store.run(id)!
+    if (store.run(id)?.state === 'approved') return store.run(id)!
     const run = this.inReview(id)
     const to = await this.destination()
     const folder = realpathSync(await mkdtemp(join(tmpdir(), 'flagsweep-review-')))
@@ -93,7 +94,7 @@ export class Reviewer {
           .catch(() => { throw new UserError('The branch couldn’t be pushed to GitHub. Check that the token may write to this repo, then approve again.', 502) })
         prUrl = await openPullRequest(github, { branch, base: this.deps.config.baseBranch, title, body: bodyOf(run) })
       }
-      return store.move(id, ['review'], 'pr_open', { prUrl })!
+      return store.move(id, ['review'], 'approved', { prUrl })!
     } catch (error) {
       if (!(error instanceof Outdated)) throw error
       return store.move(id, ['review'], 'handed', { decision: 'hand_over', stopped: true, reason: `${error.message} Nothing was changed in the repo.` })!

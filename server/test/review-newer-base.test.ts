@@ -8,7 +8,7 @@ test('a change elsewhere on the base branch is kept, and the diff goes on top of
 
   const { body } = await approve()
 
-  expect(body.state).toBe('pr_open')
+  expect(body.state).toBe('approved')
   expect(git(target, 'rev-parse', `${body.branch}^`)).toBe(git(target, 'rev-parse', 'main'))
   expect(git(target, 'show', `${body.branch}:src/Rest.jsx`)).toContain(".join(',')")
 })

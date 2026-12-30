@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { extname, join, relative, sep } from 'node:path'
 import ts from 'typescript'
-import { UserError } from '../app.ts'
+import { UserError } from '../errors.ts'
 import type { Config } from '../config.ts'
 import type { Language, Site, Usage } from '../types.ts'
 

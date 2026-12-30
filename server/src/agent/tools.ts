@@ -1,6 +1,6 @@
 import { Ajv, type ValidateFunction } from 'ajv'
 import type { Config } from '../config.ts'
-import { readerFor, scanCode } from '../flags/index.ts'
+import { distance, readerFor, scanCode } from '../flags/index.ts'
 import type { ToolSpec } from '../models/client.ts'
 import type { CheckResult, Decision, Flag, FlagList, Site } from '../types.ts'
 import { checkCode, newErrors, type CodeError } from './check.ts'
@@ -245,17 +245,4 @@ export const readsOf = (name: string, config: Config): Site[] => scanCode(config
 function describe(flag: Flag): string {
   const age = flag.age.days === null ? 'age unknown' : `last changed ${flag.age.days} days ago${flag.age.source === 'estimated' ? ' (counted from the date it was added)' : ''}`
   return `${flag.name}: on for ${flag.rollout}% of users, ${age}${flag.permanent ? ', marked permanent' : ''}`
-}
-
-/** How many letters to add, drop or change to get from one name to the other. */
-function distance(a: string, b: string): number {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i]
-    for (let j = 1; j <= b.length; j++) {
-      next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
-    }
-    row = next
-  }
-  return row[b.length]!
 }

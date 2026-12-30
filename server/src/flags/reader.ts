@@ -1,7 +1,7 @@
 import { extname } from 'node:path'
 import { DomUtils, parseDocument } from 'htmlparser2'
-import { parseTree, printParseErrorCode, type Node, type ParseError } from 'jsonc-parser'
-import { UserError } from '../app.ts'
+import { parseTree, type Node, type ParseError } from 'jsonc-parser'
+import { UserError } from '../errors.ts'
 import type { FieldMap } from '../config.ts'
 import type { FlagRecord } from '../types.ts'
 
@@ -71,7 +71,7 @@ function jsonEntries(text: string, fields: FieldMap): Entry[] {
   const root = parseTree(text.slice(skip), errors, { allowTrailingComma: true })
   if (errors.length || !root) {
     const at = errors[0]
-    throw new UserError(`The flag file is not valid JSON${at ? ` (${printParseErrorCode(at.error)} on line ${lineOf(text, at.offset + skip)})` : ''}. Fix it and try again.`)
+    throw new UserError(`The flag file is not valid JSON.${at ? ` Line ${lineOf(text, at.offset + skip)} has a mistake.` : ''} Fix it and try again.`)
   }
   const properties = root.type === 'object' ? root.children!.map((p) => ({ node: p, key: p.children![0]!.value as string, value: p.children![1]! })) : []
   const lists = properties.filter((p) => p.value.type === 'array' && p.value.children!.every((c) => c.type === 'object'))

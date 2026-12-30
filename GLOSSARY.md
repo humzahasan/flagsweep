@@ -39,7 +39,7 @@ _Avoid_: Host repo, client
 ## Work
 
 **Run**:
-One attempt by the agent to deal with one **Flag**.
+The agent's work on one **Flag**, from start to **Decision**. The server's one diff for all old **Unused entries** is a run too.
 _Avoid_: Job, session
 
 **Sweep**:
@@ -55,7 +55,7 @@ The server's answer to an edit that breaks the rules.
 _Avoid_: Block, rejection
 
 **Decision**:
-What the agent concludes about a **Flag**: keep the "on" code, keep the "off" code, leave it, or hand it over.
+What the agent concludes about a **Flag**: keep the "on" code, keep the "off" code, leave it, or hand it over. The server's own diff is decided as "remove unused entries".
 _Avoid_: Verdict, action
 
 **Hand over**:

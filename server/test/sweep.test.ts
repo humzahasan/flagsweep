@@ -112,7 +112,7 @@ test('after a restart the sweep is paused, and only the runs that had started ar
 
 test('a sweep leaves out flags that a person already answered', async () => {
   const { app, store } = start({ model: quick() })
-  for (const [flag, state] of [['new-table', 'pr_open'], ['old-banner', 'rejected'], ['export-csv', 'review']] as const) {
+  for (const [flag, state] of [['new-table', 'approved'], ['old-banner', 'rejected'], ['export-csv', 'review']] as const) {
     store.move(store.createRun({ flag }).id, ['queued'], state)
   }
   expect((await sweepNow(app)).counts.left).toBe(1)

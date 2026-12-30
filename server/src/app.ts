@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { Timeouts } from './agent/loop.ts'
 import type { Config } from './config.ts'
+import { noModel, UserError } from './errors.ts'
 import { Evals } from './evals/runner.ts'
 import { listFlags } from './flags/index.ts'
 import type { ModelClient } from './models/client.ts'
@@ -21,15 +22,6 @@ export type Deps = {
   /** Tests and evals set this, so an age never changes with the calendar. */
   now?: () => Date
   timeouts?: Timeouts
-}
-
-/** Shown to the person as it is written, so say what to do next. */
-export class UserError extends Error {
-  readonly statusCode: number
-  constructor(message: string, statusCode = 400) {
-    super(message)
-    this.statusCode = statusCode
-  }
 }
 
 export function createApp(deps: Deps): FastifyInstance {
@@ -57,9 +49,8 @@ export function createApp(deps: Deps): FastifyInstance {
 
   app.get('/api/settings', async (): Promise<Settings> => ({
     model: deps.model?.id ?? null,
-    modelProblem: deps.model ? null : (deps.modelProblem ?? 'No model is set up'),
+    modelProblem: deps.model ? null : (deps.modelProblem ?? noModel),
     limits: config.limits,
-    baseBranch: config.baseBranch,
     canOpenPullRequests: await reviewer.canOpenPullRequests(),
   }))
 
@@ -67,7 +58,7 @@ export function createApp(deps: Deps): FastifyInstance {
 
   app.get<{ Params: { id: string } }>('/api/runs/:id', async (request): Promise<RunDetail> => {
     const run = store.run(request.params.id)
-    if (!run) throw new UserError('There is no run with this id', 404)
+    if (!run) throw new UserError('This run doesn’t exist any more. Pick another one on the Runs page.', 404)
     return { run, events: store.events({ runId: run.id }) }
   })
 

@@ -28,7 +28,7 @@ export function Review({ run, settings, onDone }: Props) {
   }
 
   return (
-    <section className="review" aria-label="Your decision">
+    <section className="review" aria-label="Your review">
       {error && <Notice tone="bad" title={rejecting ? 'The diff wasn’t rejected' : 'The diff wasn’t approved'}>{error}</Notice>}
       {rejecting ? (
         <form onSubmit={reject}>
@@ -60,7 +60,7 @@ export function Review({ run, settings, onDone }: Props) {
 /** What came out of the review. */
 export function Outcome({ run }: { run: Run }) {
   if (run.state === 'rejected') return <Notice title="You rejected this diff">{run.rejectReason}</Notice>
-  if (run.state !== 'pr_open') return null
+  if (run.state !== 'approved') return null
   return run.prUrl ? (
     <Notice title="Approved">
       The change is in a pull request from <code>{run.branch}</code>. <a href={run.prUrl} target="_blank" rel="noreferrer">Open the pull request</a>

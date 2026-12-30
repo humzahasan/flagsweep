@@ -69,12 +69,12 @@ test('a name that is only in a comment or a longer word is never unused', async 
   const flags = await list(configFor(copy('js-app')))
   expect(flags.flag('compact-rows')).toMatchObject({
     group: 'run',
-    reason: 'On for everyone for 729 days, but the name only appears as text in the code.',
+    reason: 'On for everyone for 729 days. The name only appears as text in the code.',
     usage: { kind: 'text', sites: [{ file: 'src/App.jsx', line: 11, how: 'text', text: '// compact-rows was turned on for everyone last year' }] },
   })
   expect(flags.flag('legacy-help')).toMatchObject({
     group: 'stay',
-    reason: 'On for everyone for 5 days, which is under the 90 days needed, but the name only appears as text in the code.',
+    reason: 'On for everyone for 5 days, which is under the 90 days needed. The name only appears as text in the code.',
     usage: { kind: 'text' },
   })
 })

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { UserError } from '../app.ts'
+import { UserError } from '../errors.ts'
 import type { Config } from '../config.ts'
 import type { Age, Flag, FlagList, FlagRecord, Group, Usage } from '../types.ts'
 import { gitDates } from './history.ts'
@@ -44,7 +44,7 @@ function ageOf(record: FlagRecord, changedInGit: Date | undefined, now: Date): A
 /** The decision table. The first row that matches wins. */
 function sortFlag(name: string, record: FlagRecord | null, age: Age, usage: Usage, missing: string[], staleDays: number): Flag {
   const flag = { name, rollout: record?.rollout ?? null, inFile: record !== null, permanent: record?.permanent ?? false, age, usage }
-  const as = (group: Group, reason: string): Flag => ({ ...flag, group, reason: usage.kind === 'text' && !flag.permanent ? `${reason}, but the name only appears as text in the code.` : `${reason}.` })
+  const as = (group: Group, reason: string): Flag => ({ ...flag, group, reason: usage.kind === 'text' && !flag.permanent ? `${reason}. The name only appears as text in the code.` : `${reason}.` })
 
   if (flag.permanent) return as('stay', 'This is a kill switch, so it stays')
   if (usage.kind === 'dynamic') return as('run', 'The code may build or look up this name while it runs')
@@ -58,7 +58,7 @@ function sortFlag(name: string, record: FlagRecord | null, age: Age, usage: Usag
     if (age.days === null) return as('unused', 'The code never mentions it, and nothing shows how old it is')
     const since = age.source === 'estimated' ? `was added ${days} ago` : `changed only ${days} ago`
     if (!old) return as('unused', `The code never mentions it, but it ${since}, so its code may not be in yet`)
-    return as('unused', `The code never mentions it, and ${age.source === 'estimated' ? `was added ${days} ago` : `it hasn’t changed for ${days}`}`)
+    return as('unused', `The code never mentions it, and ${age.source === 'estimated' ? `it was added ${days} ago` : `it hasn’t changed for ${days}`}`)
   }
 
   const state = record.rollout === 100 ? 'On for everyone' : record.rollout === 0 ? 'Off for everyone' : null
@@ -69,7 +69,7 @@ function sortFlag(name: string, record: FlagRecord | null, age: Age, usage: Usag
 }
 
 /** How many letters must be added, dropped or changed to turn one name into the other. */
-function distance(a: string, b: string): number {
+export function distance(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i)
   for (let i = 1; i <= a.length; i++) {
     const next = [i]

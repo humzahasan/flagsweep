@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { api, type Run, type Settings } from './api.ts'
+import type { Run, Settings } from './api.ts'
 import { Diff } from './Diff.tsx'
 import { Outcome, Review } from './Review.tsx'
-import { useRun } from './runs.ts'
+import { startRun, useRun } from './runs.ts'
 import { Timeline } from './Timeline.tsx'
 import { AgeText, decisionLabel, money, Notice, rolloutText, StateBadge } from './ui.tsx'
 import './runs.css'
@@ -10,7 +10,7 @@ import './runs.css'
 const groups: { title: string; states: Run['state'][] }[] = [
   { title: 'Needs you', states: ['review', 'handed'] },
   { title: 'Working', states: ['running', 'queued'] },
-  { title: 'Done', states: ['pr_open', 'left', 'rejected'] },
+  { title: 'Done', states: ['approved', 'left', 'rejected'] },
 ]
 
 type Props = { id: string | null; runs: Run[] | null; error: string | null; reload: () => void; settings: Settings | null }
@@ -74,24 +74,26 @@ function Detail({ id, settings }: { id: string; settings: Settings | null }) {
       ? <Notice tone="bad" title="This run could not be loaded">{error} <button className="link" onClick={reload}>Try again</button></Notice>
       : <p className="quiet pad">Loading the run…</p>
   }
+  const isEval = run.kind === 'eval'
   const removal = run.decision === 'keep_on' || run.decision === 'keep_off' || run.decision === 'remove_unused'
   return (
     <article>
-      <a className="back" href="#/runs">← All runs</a>
+      <a className={isEval ? 'back always' : 'back'} href={isEval ? '#/evals' : '#/runs'}>← {isEval ? 'Evals' : 'All runs'}</a>
       <header>
         <h1><code>{run.flag}</code></h1>
-        <StateBadge state={run.state} />
+        {isEval ? <span className="tag">Eval try</span> : <StateBadge state={run.state} />}
       </header>
+      {isEval && <p className="quiet">This ran on the frozen copy of the sample app. It is only scored, so there is nothing to approve.</p>}
       <dl className="facts">
         {run.kind === 'agent' && <><div><dt>Rollout</dt><dd>{rolloutText(run.rollout)}</dd></div>
-        <div><dt>Last changed</dt><dd><AgeText age={run.age} /></dd></div></>}
+        <div><dt>Age</dt><dd><AgeText age={run.age} />{run.age?.source === 'estimated' && <span className="quiet small"> from the date it was added</span>}</dd></div></>}
         {run.model && <div><dt>Model</dt><dd><code>{run.model}</code></dd></div>}
         {run.agentVersion && <div><dt>Agent version</dt><dd><code>{run.agentVersion}</code></dd></div>}
         {run.model && <div><dt>Used</dt><dd>{run.steps} {run.steps === 1 ? 'step' : 'steps'}, {money(run.cost)}</dd></div>}
       </dl>
       {run.decision && (
         <section className="decision">
-          <h2>{run.stopped ? 'Stopped, and handed over to you' : decisionLabel[run.decision]}</h2>
+          <h2>{!run.stopped ? decisionLabel[run.decision] : isEval ? 'Stopped before a decision' : 'Stopped, and handed over to you'}</h2>
           <p>{run.reason}</p>
           {run.stopped && run.kind === 'agent' && <RunAgain flag={run.flag} disabled={!settings?.model} />}
         </section>
@@ -103,19 +105,17 @@ function Detail({ id, settings }: { id: string; settings: Settings | null }) {
         <summary><h2>Steps</h2></summary>
         <Timeline run={run} events={events} />
       </details>
-      {run.state === 'review' && run.kind !== 'eval' && <Review run={run} settings={settings} onDone={reload} />}
+      {run.state === 'review' && !isEval && <Review run={run} settings={settings} onDone={reload} />}
     </article>
   )
 }
 
 function RunAgain({ flag, disabled }: { flag: string; disabled: boolean }) {
   const [error, setError] = useState<string | null>(null)
-  const start = () =>
-    api<Run>('/runs', { flag }).then((run) => { location.hash = `#/runs/${run.id}` }, (e: Error) => setError(e.message))
   return (
     <>
       {error && <Notice tone="bad" title="The run didn’t start">{error}</Notice>}
-      <button disabled={disabled} onClick={() => void start()}>Run again</button>
+      <button disabled={disabled} onClick={() => void startRun('/runs', { flag }).catch((e: Error) => setError(e.message))}>Run again</button>
     </>
   )
 }

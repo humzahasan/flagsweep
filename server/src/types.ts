@@ -61,7 +61,7 @@ export type RunState =
   | 'queued'
   | 'running'
   | 'review'
-  | 'pr_open'
+  | 'approved'
   | 'left'
   | 'handed'
   | 'rejected'
@@ -98,10 +98,9 @@ export type Run = {
   branch: string | null
   prUrl: string | null
   createdAt: string
-  finishedAt: string | null
 }
 
-export type EventKind = 'state' | 'model' | 'tool' | 'refusal' | 'review'
+export type EventKind = 'state' | 'model' | 'tool' | 'refusal'
 
 export type RunEvent = {
   id: number
@@ -140,7 +139,6 @@ export type Settings = {
   /** Why runs can't start, in words for the person using the console. null when they can. */
   modelProblem: string | null
   limits: Limits
-  baseBranch: string
   /** False means approving creates a local branch and no pull request. */
   canOpenPullRequests: boolean
 }
@@ -158,7 +156,7 @@ export type EvalCheck = { name: string; ok: boolean; detail: string }
 
 export type EvalTry = {
   caseId: string
-  attempt: number
+  tryNumber: number
   runId: string
   passed: boolean
   checks: EvalCheck[]

@@ -239,7 +239,7 @@ function Case({ info, sides, change, running, ...tries }: CaseProps) {
               <ul>
                 {failed.map((t) => (
                   <li key={t.runId}>
-                    <a href={`#/runs/${t.runId}`}>{compared && `${t.side === 'before' ? 'Before' : 'After'}, `}try {t.attempt}</a>
+                    <a href={`#/runs/${t.runId}`}>{compared && `${t.side === 'before' ? 'Before' : 'After'}, `}try {t.tryNumber}</a>
                     <dl>
                       {t.checks.filter((c) => !c.ok).map((c) => <div key={c.name}><dt>{c.name}</dt><dd>{c.detail}</dd></div>)}
                     </dl>
@@ -259,15 +259,15 @@ function Marks({ tries, running }: { tries: EvalTry[]; running: boolean }) {
   return (
     <>
       <span className="evals-marks">
-        {tryNumbers.map((attempt) => {
-          const t = tries.find((each) => each.attempt === attempt)
+        {tryNumbers.map((tryNumber) => {
+          const t = tries.find((each) => each.tryNumber === tryNumber)
           if (!t) {
-            const label = `Try ${attempt}: ${running ? 'not finished' : 'not run'}`
-            return <span key={attempt} className="evals-mark missing" title={label}><span aria-hidden="true">–</span><span className="sr-only">{label}</span></span>
+            const label = `Try ${tryNumber}: ${running ? 'not finished' : 'not run'}`
+            return <span key={tryNumber} className="evals-mark missing" title={label}><span aria-hidden="true">–</span><span className="sr-only">{label}</span></span>
           }
-          const label = `Try ${attempt}: ${t.passed ? 'passed' : 'failed'}. Open its run`
+          const label = `Try ${tryNumber}: ${t.passed ? 'passed' : 'failed'}. Open its run`
           return (
-            <a key={attempt} className={`evals-mark ${t.passed ? 'good' : 'bad'}`} href={`#/runs/${t.runId}`} aria-label={label} title={label}>
+            <a key={tryNumber} className={`evals-mark ${t.passed ? 'good' : 'bad'}`} href={`#/runs/${t.runId}`} aria-label={label} title={label}>
               <svg viewBox="0 0 12 12" aria-hidden="true"><path d={t.passed ? 'M2 6.5 4.8 9.2 10 3' : 'M3 3l6 6M9 3 3 9'} /></svg>
             </a>
           )

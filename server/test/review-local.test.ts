@@ -12,7 +12,7 @@ describe('approving without a GitHub token', () => {
     const { status, body } = await approve()
 
     expect(status).toBe(200)
-    expect(body).toMatchObject({ state: 'pr_open', branch: 'flagsweep/remove-new-table', prUrl: null })
+    expect(body).toMatchObject({ state: 'approved', branch: 'flagsweep/remove-new-table', prUrl: null })
     expect(git(target, 'show', `${body.branch}:src/App.jsx`)).not.toContain('new-table')
     expect(git(target, 'show', `${body.branch}:flags.json`)).not.toContain('new-table')
     expect(git(target, 'log', '-1', '--format=%s', body.branch!).trim()).toBe('Remove the new-table flag')

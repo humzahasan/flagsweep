@@ -26,6 +26,7 @@ The model picks each step, so the order can vary. The code it reads is sent to t
 | On for everyone for 90 days or more | Remove the flag, keep the "on" code |
 | Off for everyone for 90 days or more | Remove the flag, keep the "off" code |
 | Changed less than 90 days ago | Leave it |
+| No date anywhere | Hand over to a person |
 | On for some users | Leave it |
 | Kill switch | Leave it |
 | Name built while the app runs | Hand over to a person |

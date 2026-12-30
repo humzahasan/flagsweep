@@ -1,10 +1,9 @@
 import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import type { Config } from '../config.ts'
+import { git, headCommit } from '../git.ts'
 import type { FlagRecord } from '../types.ts'
 import type { FlagReader } from './reader.ts'
 
-const run = promisify(execFile)
 const large = 512 * 1024 * 1024
 
 type Version = { date: Date; rollouts: Map<string, number> }
@@ -31,14 +30,9 @@ export async function gitDates(config: Config, reader: FlagReader, records: Flag
 
 /** Every committed version of the flag file, newest first. */
 async function history(config: Config, reader: FlagReader): Promise<Version[]> {
-  const git = async (args: string[]) => (await run('git', args, { cwd: config.target, maxBuffer: large })).stdout
-  try {
-    await git(['rev-parse', '--verify', '-q', 'HEAD'])
-  } catch {
-    return [] // not a git repo, no commits yet, or no git
-  }
+  if (!(await headCommit(config.target))) return [] // not a git repo, no commits yet, or no git
   // First parents only, so versions from side branches don't look like changes back and forth.
-  const log = await git(['log', '--first-parent', '--no-show-signature', '--format=%H %ct', '--', config.flagFile])
+  const log = await git(config.target, ['log', '--first-parent', '--no-show-signature', '--format=%H %ct', '--', config.flagFile])
   const commits = log.split('\n').filter(Boolean).map((line) => line.split(' '))
   const texts = await contents(config.target, commits.map(([hash]) => `${hash}:./${config.flagFile}`))
 

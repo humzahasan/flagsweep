@@ -36,11 +36,10 @@ export function Timeline({ run, events }: { run: Run; events: RunEvent[] }) {
 }
 
 function Row({ event }: { event: RunEvent }) {
-  if (event.kind === 'state' || event.kind === 'review') {
-    const label = event.kind === 'state' ? stateLabel(event.name as Run['state']) : event.name
+  if (event.kind === 'state') {
     return (
       <li className="moment">
-        <span>{label}</span>
+        <span>{stateLabel(event.name as Run['state'])}</span>
         <time dateTime={event.at}>{new Date(event.at).toLocaleTimeString()}</time>
       </li>
     )

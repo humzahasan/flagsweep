@@ -33,7 +33,7 @@ export function Sweep({ list, settings, reloadFlags }: Props) {
   }, [reload, reloadFlags])
 
   const { counts } = sweep ?? {}
-  const done = counts ? counts.review + counts.handed + counts.left + counts.pr_open + counts.rejected : 0
+  const done = counts ? counts.review + counts.handed + counts.left + counts.approved + counts.rejected : 0
   const total = counts ? done + counts.running + counts.queued : 0
   const more = sweep ? sweep.nextLimit - sweep.costLimit : 0
   const n = list.sweepable.length

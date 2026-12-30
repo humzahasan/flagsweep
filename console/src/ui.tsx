@@ -6,7 +6,7 @@ const states: Record<RunState, { label: string; tone: string }> = {
   running: { label: 'Running', tone: 'active' },
   review: { label: 'Needs review', tone: 'ask' },
   handed: { label: 'Handed over', tone: 'ask' },
-  pr_open: { label: 'Approved', tone: 'good' },
+  approved: { label: 'Approved', tone: 'good' },
   left: { label: 'Left in place', tone: 'idle' },
   rejected: { label: 'Rejected', tone: 'bad' },
 }

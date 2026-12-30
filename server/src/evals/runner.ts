@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runAgent, versionOf } from '../agent/loop.ts'
 import { Workspace } from '../agent/workspace.ts'
-import { UserError, type Deps } from '../app.ts'
+import type { Deps } from '../app.ts'
+import { noModel, UserError } from '../errors.ts'
 import type { Config } from '../config.ts'
 import { listFlags, readerFor } from '../flags/index.ts'
 import type { ModelClient } from '../models/client.ts'
@@ -53,7 +54,7 @@ export async function setUp(base: Config): Promise<Bench> {
 export type Outcome = { try: EvalTry } | { stopped: NonNullable<EvalReport['stopped']> }
 
 /** One run of one case, scored and saved. */
-export async function tryCase(deps: Deps, model: ModelClient, bench: Bench, task: Case, attempt: number): Promise<Outcome> {
+export async function tryCase(deps: Deps, model: ModelClient, bench: Bench, task: Case, tryNumber: number): Promise<Outcome> {
   const { store, timeouts } = deps
   const { config, list, records } = bench
   const flag = list.flags.find((f) => f.name === task.id)
@@ -74,7 +75,7 @@ export async function tryCase(deps: Deps, model: ModelClient, bench: Bench, task
 
     const after = await filesOf(workspace, config)
     const checks = await score({ case: task, finish, events: store.events({ runId: id }), before, after, flagFile: config.flagFile, records })
-    const result = { caseId: task.id, attempt, runId: id, passed: checks.every((c) => c.ok), checks }
+    const result = { caseId: task.id, tryNumber, runId: id, passed: checks.every((c) => c.ok), checks }
     store.saveEvalTry(agentVersion, result)
     return { try: { ...result, cost: store.run(id)!.cost } }
   } catch (error) {
@@ -145,7 +146,7 @@ export class Evals {
   /** Starts the missing tries of the current version and returns at once. */
   start(): void {
     const { model, modelProblem } = this.deps
-    if (!model) throw new UserError(modelProblem ?? 'No model is set up', 409)
+    if (!model) throw new UserError(modelProblem ?? noModel, 409)
     if (this.running) throw new UserError('The evals are already running. Wait for them to finish.', 409)
     const { next } = this.report()
     if (!next!.runs) throw new UserError('Every case already has its three tries. Change the prompt or the model to make a new version.', 409)
@@ -155,12 +156,12 @@ export class Evals {
     void this.work(model, next!.agentVersion).finally(() => (this.running = false))
   }
 
-  private missing(agentVersion: string): { task: Case; attempt: number }[] {
-    const done = new Set(this.deps.store.evalTries().filter((t) => t.agentVersion === agentVersion).map((t) => `${t.caseId} ${t.attempt}`))
+  private missing(agentVersion: string): { task: Case; tryNumber: number }[] {
+    const done = new Set(this.deps.store.evalTries().filter((t) => t.agentVersion === agentVersion).map((t) => `${t.caseId} ${t.tryNumber}`))
     // One try of every case before the second of any, so a stopped eval still covers them all.
     return Array.from({ length: triesPerCase }, (_, i) => i + 1)
-      .flatMap((attempt) => cases.map((task) => ({ task, attempt })))
-      .filter(({ task, attempt }) => !done.has(`${task.id} ${attempt}`))
+      .flatMap((tryNumber) => cases.map((task) => ({ task, tryNumber })))
+      .filter(({ task, tryNumber }) => !done.has(`${task.id} ${tryNumber}`))
   }
 
   private async work(model: ModelClient, agentVersion: string): Promise<void> {
@@ -173,8 +174,8 @@ export class Evals {
       const next = async () => {
         while (!this.stopped && queue.length) {
           if ((cost.get(agentVersion) as { cost: number }).cost >= config.limits.sweepCost) return
-          const { task, attempt } = queue.shift()!
-          const outcome = await tryCase(this.deps, model, bench!, task, attempt)
+          const { task, tryNumber } = queue.shift()!
+          const outcome = await tryCase(this.deps, model, bench!, task, tryNumber)
           if ('stopped' in outcome) this.stopped = outcome.stopped
         }
       }
