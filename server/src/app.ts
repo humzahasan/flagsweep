@@ -1,8 +1,10 @@
 import Fastify, { type FastifyInstance } from 'fastify'
+import type { Timeouts } from './agent/loop.ts'
 import type { Config } from './config.ts'
 import type { ModelClient } from './models/client.ts'
-import type { Store } from './store.ts'
-import type { LiveMessage, Settings } from './types.ts'
+import { Runner } from './runner.ts'
+import { withoutDiff, type Store } from './store.ts'
+import type { LiveMessage, Run, RunDetail, Settings } from './types.ts'
 
 export type Deps = {
   config: Config
@@ -13,18 +15,22 @@ export type Deps = {
   githubToken?: string | null
   /** Tests and evals set this, so an age never changes with the calendar. */
   now?: () => Date
+  timeouts?: Timeouts
 }
 
 /** Shown to the person as it is written, so say what to do next. */
 export class UserError extends Error {
-  constructor(message: string, readonly statusCode = 400) {
+  readonly statusCode: number
+  constructor(message: string, statusCode = 400) {
     super(message)
+    this.statusCode = statusCode
   }
 }
 
 export function createApp(deps: Deps): FastifyInstance {
   const { config, store } = deps
   const app = Fastify()
+  const runner = new Runner(deps)
 
   // The server can push code, so other websites open in the same browser must not be able to use it.
   app.addHook('onRequest', async (request) => {
@@ -49,6 +55,23 @@ export function createApp(deps: Deps): FastifyInstance {
     canOpenPullRequests: Boolean(deps.githubToken),
   }))
 
+  app.get('/api/runs', async (): Promise<Run[]> => store.runs())
+
+  app.get<{ Params: { id: string } }>('/api/runs/:id', async (request): Promise<RunDetail> => {
+    const run = store.run(request.params.id)
+    if (!run) throw new UserError('There is no run with this id', 404)
+    return { run, events: store.events({ runId: run.id }) }
+  })
+
+  app.post<{ Body: { flag: string } }>(
+    '/api/runs',
+    { schema: { body: { type: 'object', required: ['flag'], properties: { flag: { type: 'string', minLength: 1 } } } } },
+    async (request, reply): Promise<Run> => {
+      reply.status(201)
+      return runner.start(request.body.flag)
+    },
+  )
+
   // One stream for the whole console. The browser sends the last id it saw when it reconnects.
   app.get<{ Querystring: { after?: string } }>('/api/live', (request, reply) => {
     const after = Number(request.headers['last-event-id'] ?? request.query.after ?? store.lastEventId())
@@ -57,7 +80,7 @@ export function createApp(deps: Deps): FastifyInstance {
     out.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
     const send = (message: LiveMessage) => out.write(`id: ${message.event.id}\ndata: ${JSON.stringify(message)}\n\n`)
     out.write('retry: 1000\n\n')
-    for (const event of store.events({ after })) send({ event, run: store.run(event.runId)! })
+    for (const event of store.events({ after })) send({ event, run: withoutDiff(store.run(event.runId)!) })
     const stop = store.onMessage((message) => message.run.kind !== 'eval' && send(message))
     const beat = setInterval(() => out.write(': still here\n\n'), 20_000)
     request.raw.on('close', () => {

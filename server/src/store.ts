@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS runs (
   kind          TEXT NOT NULL,
   sweep_id      TEXT REFERENCES sweeps(id),
   flag          TEXT NOT NULL,
+  rollout       REAL,
   state         TEXT NOT NULL,
   decision      TEXT,
   reason        TEXT,
@@ -67,6 +68,7 @@ const toRun = (r: Row): Run => ({
   kind: r.kind as Run['kind'],
   sweepId: r.sweep_id as string | null,
   flag: r.flag as string,
+  rollout: r.rollout as number | null,
   state: r.state as RunState,
   decision: r.decision as Run['decision'],
   reason: r.reason as string | null,
@@ -100,6 +102,7 @@ const toEvent = (r: Row): RunEvent => ({
 })
 
 const columns: Partial<Record<keyof Run, string>> = {
+  rollout: 'rollout',
   state: 'state',
   decision: 'decision',
   reason: 'reason',
@@ -116,7 +119,7 @@ const columns: Partial<Record<keyof Run, string>> = {
   finishedAt: 'finished_at',
 }
 
-export type NewRun = Pick<Run, 'flag'> & Partial<Omit<Run, 'id' | 'createdAt'>>
+export type NewRun = Pick<Run, 'flag'> & Partial<Pick<Run, 'kind' | 'sweepId' | 'rollout' | 'age'>>
 export type NewEvent = Pick<RunEvent, 'kind' | 'name'> & Partial<Omit<RunEvent, 'id' | 'runId' | 'at'>>
 
 /** Everything FlagSweep remembers. One SQLite file, or ":memory:" in tests. */
@@ -137,10 +140,10 @@ export class Store {
     const id = randomUUID().slice(0, 8)
     this.db
       .prepare(
-        `INSERT INTO runs (id, kind, sweep_id, flag, state, age, base_commit, created_at)
-         VALUES (?, ?, ?, ?, 'queued', ?, ?, ?)`,
+        `INSERT INTO runs (id, kind, sweep_id, flag, rollout, state, age, created_at)
+         VALUES (?, ?, ?, ?, ?, 'queued', ?, ?)`,
       )
-      .run(id, input.kind ?? 'agent', input.sweepId ?? null, input.flag, json(input.age), input.baseCommit ?? null, now())
+      .run(id, input.kind ?? 'agent', input.sweepId ?? null, input.flag, input.rollout ?? null, json(input.age), now())
     this.addEvent(id, { kind: 'state', name: 'queued' })
     return this.run(id)!
   }
@@ -150,14 +153,14 @@ export class Store {
     return row ? toRun(row) : null
   }
 
-  /** Newest first. Eval runs are left out, because they have their own page. */
+  /** Newest first and without diffs. Eval runs are left out, because they have their own page. */
   runs(filter: { sweepId?: string; state?: RunState } = {}): Run[] {
     const where = ["kind != 'eval'"]
     const args: string[] = []
     if (filter.sweepId) where.push('sweep_id = ?') && args.push(filter.sweepId)
     if (filter.state) where.push('state = ?') && args.push(filter.state)
     const sql = `SELECT * FROM runs WHERE ${where.join(' AND ')} ORDER BY created_at DESC, rowid DESC`
-    return (this.db.prepare(sql).all(...args) as Row[]).map(toRun)
+    return (this.db.prepare(sql).all(...args) as Row[]).map((row) => withoutDiff(toRun(row)))
   }
 
   /** Saves fields without telling anyone. Use move() to change the state. */
@@ -203,7 +206,7 @@ export class Store {
         event.error ?? null, event.tokensIn ?? null, event.tokensOut ?? null, event.latencyMs ?? null,
       )
     const saved = toEvent(this.db.prepare('SELECT * FROM events WHERE id = ?').get(lastInsertRowid) as Row)
-    this.live.emit('message', { event: saved, run: this.run(runId)! } satisfies LiveMessage)
+    this.live.emit('message', { event: saved, run: withoutDiff(this.run(runId)!) } satisfies LiveMessage)
     return saved
   }
 
@@ -268,5 +271,7 @@ export class Store {
     this.db.close()
   }
 }
+
+export const withoutDiff = (run: Run): Run => ({ ...run, diff: null })
 
 const now = () => new Date().toISOString()

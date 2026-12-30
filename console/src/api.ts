@@ -38,23 +38,33 @@ export function useApi<T>(path: string | null) {
   return { data: fresh ? state.data : null, error: fresh ? state.error : null, reload }
 }
 
-type Listener = (message: LiveMessage) => void
+type Listener = { onMessage: (message: LiveMessage) => void; onOpen?: () => void }
 const listeners = new Set<Listener>()
 let source: EventSource | null = null
 
-/** Every live event from the server. The browser reconnects by itself and asks for what it missed. */
+/**
+ * Every live event from the server. The browser reconnects by itself and asks for what it missed.
+ * onOpen runs once the stream is open, which is the time to load the starting state.
+ */
 export function useLive(listener: Listener) {
   const current = useRef(listener)
   useEffect(() => {
     current.current = listener
   })
   useEffect(() => {
-    const mine: Listener = (message) => current.current(message)
+    const mine: Listener = {
+      onMessage: (message) => current.current.onMessage(message),
+      onOpen: () => current.current.onOpen?.(),
+    }
     listeners.add(mine)
-    source ??= new EventSource('/api/live')
-    source.onmessage = (e) => {
-      const message = JSON.parse(e.data) as LiveMessage
-      for (const each of listeners) each(message)
+    if (source?.readyState === EventSource.OPEN) mine.onOpen!()
+    if (!source) {
+      source = new EventSource('/api/live')
+      source.onopen = () => listeners.forEach((each) => each.onOpen?.())
+      source.onmessage = (e) => {
+        const message = JSON.parse(e.data) as LiveMessage
+        listeners.forEach((each) => each.onMessage(message))
+      }
     }
     return () => {
       listeners.delete(mine)

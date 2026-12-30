@@ -1,6 +1,7 @@
 import { useApi, useRoute, type Settings } from './api.ts'
 import { EvalsPage } from './EvalsPage.tsx'
 import { FlagsPage } from './FlagsPage.tsx'
+import { useRuns } from './runs.ts'
 import { RunsPage } from './RunsPage.tsx'
 
 const pages = [
@@ -12,6 +13,8 @@ const pages = [
 export function App() {
   const [page = 'flags', id] = useRoute()
   const settings = useApi<Settings>('/settings')
+  const { runs, error, reload } = useRuns()
+  const waiting = runs?.filter((r) => r.state === 'review' || r.state === 'handed').length ?? 0
   return (
     <>
       <header className="top">
@@ -21,7 +24,10 @@ export function App() {
         </a>
         <nav aria-label="Main">
           {pages.map((p) => (
-            <a key={p.id} href={`#/${p.id}`} aria-current={page === p.id ? 'page' : undefined}>{p.label}</a>
+            <a key={p.id} href={`#/${p.id}`} aria-current={page === p.id ? 'page' : undefined}>
+              {p.label}
+              {p.id === 'runs' && waiting > 0 && <span className="tag ask" title={`${waiting} waiting for you`}>{waiting}</span>}
+            </a>
           ))}
         </nav>
         <span className="model">
@@ -32,7 +38,7 @@ export function App() {
       </header>
       <main>
         {page === 'evals' ? <EvalsPage settings={settings.data} />
-          : page === 'runs' ? <RunsPage id={id ?? null} settings={settings.data} />
+          : page === 'runs' ? <RunsPage id={id ?? null} runs={runs} error={error} reload={reload} />
           : <FlagsPage settings={settings.data} />}
       </main>
     </>

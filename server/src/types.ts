@@ -15,14 +15,15 @@ export type FlagRecord = {
 export type AgeSource = 'file' | 'git' | 'estimated' | 'none'
 export type Age = { days: number | null; source: AgeSource }
 
-export type Site = { file: string; line: number; text: string }
-
 /**
- * direct:  a flag function is called with the name written out
- * dynamic: the name is built or looked up at runtime, or only appears as text
- * none:    the code never mentions it
+ * call:    a flag function is called with the name written out
+ * pattern: the name fits a template string, or is written somewhere that a runtime lookup could find it
+ * text:    the name is only words here, such as a comment or a CSS class
  */
-export type Usage = { kind: 'direct' | 'dynamic' | 'none'; sites: Site[] }
+export type Site = { file: string; line: number; text: string; how: 'call' | 'pattern' | 'text' }
+
+/** The strongest kind among the sites, from dynamic (any pattern) through direct (any call) to text and none. */
+export type Usage = { kind: 'direct' | 'dynamic' | 'text' | 'none'; sites: Site[] }
 
 /** What the sorting decided, before any model call. */
 export type Group = 'run' | 'stay' | 'unused' | 'person'
@@ -72,6 +73,8 @@ export type Run = {
   sweepId: string | null
   /** The flag name, or "N unused entries" for the cleanup diff. */
   flag: string
+  /** The rollout when the run started. null when the flag isn't in the flag file. */
+  rollout: number | null
   state: RunState
   decision: Decision | null
   /** From the agent, the server (for a stop) or the reviewer (for a rejection). */
@@ -82,6 +85,7 @@ export type Run = {
   baseCommit: string | null
   steps: number
   cost: number
+  /** Lists and live messages leave this out to stay small. Load the run to get it. */
   diff: string | null
   check: CheckResult | null
   branch: string | null
@@ -130,6 +134,8 @@ export type Settings = {
 }
 
 export type Limits = { steps: number; runCost: number; sweepCost: number; atOnce: number }
+
+export type RunDetail = { run: Run; events: RunEvent[] }
 
 /** What the server pushes over SSE: the new event, and the run as it is after that event. */
 export type LiveMessage = { event: RunEvent; run: Run }

@@ -1,6 +1,104 @@
-import type { Settings } from './api.ts'
-import { Notice } from './ui.tsx'
+import type { Run } from './api.ts'
+import { Diff } from './Diff.tsx'
+import { useRun } from './runs.ts'
+import { Timeline } from './Timeline.tsx'
+import { AgeText, decisionLabel, money, Notice, rolloutText, StateBadge } from './ui.tsx'
+import './runs.css'
 
-export function RunsPage(_props: { settings: Settings | null; id: string | null }) {
-  return <Notice title="Runs will be listed here" />
+const groups: { title: string; states: Run['state'][] }[] = [
+  { title: 'Needs you', states: ['review', 'handed'] },
+  { title: 'Working', states: ['running', 'queued'] },
+  { title: 'Done', states: ['pr_open', 'left', 'rejected'] },
+]
+
+type Props = { id: string | null; runs: Run[] | null; error: string | null; reload: () => void }
+
+export function RunsPage({ id, runs, error, reload }: Props) {
+  return (
+    <div className={`split ${id ? 'has-detail' : ''}`}>
+      <nav className="run-list" aria-label="Runs">
+        {error && !runs ? (
+          <Notice tone="bad" title="The runs could not be loaded">{error} <button className="link" onClick={reload}>Try again</button></Notice>
+        ) : !runs ? (
+          <p className="quiet pad">Loading runs…</p>
+        ) : !runs.length ? (
+          <p className="quiet pad">No runs yet. Pick a flag on the <a href="#/flags">Flags page</a> to start one.</p>
+        ) : (
+          groups.map(({ title, states }) => {
+            const mine = runs.filter((r) => states.includes(r.state))
+            return mine.length > 0 && (
+              <section key={title}>
+                <h2>{title} <span className="quiet">{mine.length}</span></h2>
+                <ul>{mine.map((run) => <Item key={run.id} run={run} open={run.id === id} />)}</ul>
+              </section>
+            )
+          })
+        )}
+      </nav>
+      <div className="run-detail">
+        {id ? <Detail key={id} id={id} /> : runs && runs.length > 0 && <p className="quiet pad">Pick a run to see its steps and its diff.</p>}
+      </div>
+    </div>
+  )
+}
+
+function Item({ run, open }: { run: Run; open: boolean }) {
+  return (
+    <li>
+      <a href={`#/runs/${run.id}`} aria-current={open ? 'true' : undefined}>
+        <code>{run.flag}</code>
+        <StateBadge state={run.state} />
+        <span className="quiet small">{run.decision && run.state !== 'left' && run.state !== 'handed' ? decisionLabel[run.decision] : run.reason ?? `Step ${run.steps}`}</span>
+      </a>
+    </li>
+  )
+}
+
+function Detail({ id }: { id: string }) {
+  const { run, events, error, reload } = useRun(id)
+  if (!run) {
+    return error
+      ? <Notice tone="bad" title="This run could not be loaded">{error} <button className="link" onClick={reload}>Try again</button></Notice>
+      : <p className="quiet pad">Loading the run…</p>
+  }
+  const removal = run.decision === 'keep_on' || run.decision === 'keep_off' || run.decision === 'remove_unused'
+  return (
+    <article>
+      <a className="back" href="#/runs">← All runs</a>
+      <header>
+        <h1><code>{run.flag}</code></h1>
+        <StateBadge state={run.state} />
+      </header>
+      <dl className="facts">
+        {run.kind === 'agent' && <><div><dt>Rollout</dt><dd>{rolloutText(run.rollout)}</dd></div>
+        <div><dt>Last changed</dt><dd><AgeText age={run.age} /></dd></div></>}
+        {run.model && <div><dt>Model</dt><dd><code>{run.model}</code></dd></div>}
+        {run.agentVersion && <div><dt>Agent version</dt><dd><code>{run.agentVersion}</code></dd></div>}
+        {run.model && <div><dt>Used</dt><dd>{run.steps} {run.steps === 1 ? 'step' : 'steps'}, {money(run.cost)}</dd></div>}
+      </dl>
+      {run.decision && (
+        <section className="decision">
+          <h2>{decisionLabel[run.decision]}</h2>
+          <p>{run.reason}</p>
+        </section>
+      )}
+      {removal && run.check && <Check check={run.check} />}
+      {run.diff && <Diff diff={run.diff} />}
+      <details className="steps" open={!run.diff}>
+        <summary><h2>Steps</h2></summary>
+        <Timeline run={run} events={events} />
+      </details>
+    </article>
+  )
+}
+
+function Check({ check }: { check: NonNullable<Run['check']> }) {
+  return (
+    <p className="check">
+      <span className={`tag ${check.ok ? 'good' : 'bad'}`}>{check.ok ? 'Code check passed' : 'Code check failed'}</span>
+      {check.language === 'javascript' && (
+        <span className="quiet"> This is a lighter check, because JavaScript has no types. It finds missing names, imports and props, but not every mistake.</span>
+      )}
+    </p>
+  )
 }
