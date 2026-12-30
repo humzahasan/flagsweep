@@ -3,16 +3,19 @@ import { fileURLToPath } from 'node:url'
 import fastifyStatic from '@fastify/static'
 import { createApp } from './app.ts'
 import { loadConfig } from './config.ts'
+import { createModel } from './models/index.ts'
 import { Store } from './store.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const config = loadConfig(process.env.FLAGSWEEP_CONFIG ?? `${root}flagsweep.config.json`)
 mkdirSync(`${root}data`, { recursive: true })
+const { model, problem } = createModel(config, process.env)
 
 const app = createApp({
   config,
   store: new Store(`${root}data/flagsweep.db`),
-  model: null,
+  model,
+  modelProblem: problem,
   githubToken: process.env.GITHUB_TOKEN || null,
 })
 
