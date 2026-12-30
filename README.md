@@ -52,14 +52,10 @@ npm run dev
 
 Open http://localhost:5310. The flag list and the unused-entries diff work without a model. Runs, sweeps and evals need one:
 
-1. In `.env`, set `FLAGSWEEP_MODEL` as `provider:model` and the key for that provider. The provider is `gemini`, `openai` or `anthropic`. A server that follows the OpenAI format works too, with `OPENAI_BASE_URL`.
-2. In `flagsweep.config.json`, add the model's price in dollars for one million tokens. The cost limit needs it.
+1. In `.env`, set `GEMINI_API_KEY`. The default model is Gemini Helium.
+2. Restart the server. If something is missing, the console says what.
 
-   ```json
-   "prices": { "gemini:MODEL": { "input": 0, "output": 0 } }
-   ```
-
-3. Restart the server. If something is missing, the console says what.
+To use another model, set `FLAGSWEEP_MODEL` in `.env` as `provider:model`, with the key for that provider. The provider is `gemini`, `openai` or `anthropic`. A server that follows the OpenAI format works too, with `OPENAI_BASE_URL`. Then add the model's price to `prices` in `flagsweep.config.json`, in dollars for one million tokens. The cost limit needs it, so check the prices there against your provider's from time to time.
 
 Set `GITHUB_TOKEN` as well if you want an approval to open a pull request. The token needs write access to contents and pull requests. Without it, an approval creates a local branch.
 
