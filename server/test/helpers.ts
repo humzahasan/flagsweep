@@ -6,9 +6,9 @@ import type { FastifyInstance } from 'fastify'
 import { onTestFinished } from 'vitest'
 import { createApp, type Deps } from '../src/app.ts'
 import type { Config } from '../src/config.ts'
-import { scriptedModel, type Script } from '../src/models/scripted.ts'
+import { scriptedModel, type Script, type ScriptStep } from '../src/models/scripted.ts'
 import { Store } from '../src/store.ts'
-import type { Run, RunDetail, RunState } from '../src/types.ts'
+import type { Decision, Run, RunDetail, RunState } from '../src/types.ts'
 
 export const today = new Date('2026-06-01T12:00:00Z')
 export const daysAgo = (days: number) => new Date(today.getTime() - days * 86_400_000).toISOString().slice(0, 10)
@@ -81,6 +81,8 @@ export const goodRun: Script = [
   { call: 'run_typecheck' },
   { call: 'finish', input: { decision: 'keep_on', reason: 'On for everyone for 200 days.' } },
 ]
+
+export const finish = (decision: Decision, reason = 'Because.'): ScriptStep => ({ call: 'finish', input: { decision, reason } })
 
 export function writeApp(files: Record<string, string>, options: { git?: boolean } = {}): string {
   const target = mkdtempSync(join(tmpdir(), 'flagsweep-test-'))

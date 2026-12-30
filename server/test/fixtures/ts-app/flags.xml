@@ -1,0 +1,9 @@
+<flags>
+  <flag id="one-click" percent="on" modified="2026-06-04"/>
+  <flag id="region-eu" percent="on" modified="2026-06-04"/>
+  <flag id="region-us" percent="off" modified="2026-06-04"/>
+  <flag id="plan-pro" percent="on" modified="2026-06-04"/>
+  <flag id="mapped-name" percent="on" modified="2026-06-04"/>
+  <flag id="styled-only" percent="on" modified="2026-06-04"/>
+  <flag id="plain-unused" percent="on" modified="2026-06-04"/>
+</flags>

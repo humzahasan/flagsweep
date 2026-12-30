@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { Timeouts } from './agent/loop.ts'
 import type { Config } from './config.ts'
+import { listFlags } from './flags/index.ts'
 import type { ModelClient } from './models/client.ts'
 import { Runner } from './runner.ts'
 import { withoutDiff, type Store } from './store.ts'
@@ -71,6 +72,7 @@ export function createApp(deps: Deps): FastifyInstance {
       return runner.start(request.body.flag)
     },
   )
+  app.get('/api/flags', () => listFlags(config, deps.now?.() ?? new Date()))
 
   // One stream for the whole console. The browser sends the last id it saw when it reconnects.
   app.get<{ Querystring: { after?: string } }>('/api/live', (request, reply) => {
