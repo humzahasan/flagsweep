@@ -9,10 +9,12 @@
     "build": "npm run build -w console",
     "start": "npm run start -w server",
     "sample": "npm run dev -w sample-app",
-    "typecheck": "tsc -p server && tsc -p console",
-    "test": "npm test -w server"
+    "typecheck": "tsc -p server && tsc -p console && tsc -p e2e",
+    "test": "npm test -w server",
+    "test:browser": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "~1.63.0",
     "concurrently": "^9.2.0",
     "typescript": "~6.0.3"
   }

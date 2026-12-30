@@ -33,13 +33,15 @@ describe('approving with a GitHub token', () => {
 
   test('keeps the run open when GitHub fails, and a second try uses the same branch', async () => {
     const { github, run, approve, store } = await waitingRun({ github: true })
-    const problems: Record<number, RegExp> = {
-      500: /didn’t open the pull request/,
-      401: /didn’t accept the token/,
-      403: /can’t open pull requests/,
-    }
-    for (const [status, message] of Object.entries(problems)) {
-      github.state.fail = Number(status)
+    const problems = [
+      // GitHub is asked before the code check starts, so these two answer at once.
+      { method: 'GET', status: 401, message: /didn’t accept the token/ },
+      { method: 'GET', status: 403, message: /can’t open pull requests/ },
+      // The branch is already pushed when this one fails.
+      { method: 'POST', status: 500, message: /answered with an error \(500\)/ },
+    ]
+    for (const { message, ...fail } of problems) {
+      github.state.fail = fail
       const failed = await approve()
       expect(failed.status).toBe(502)
       expect(failed.body.error).toMatch(message)

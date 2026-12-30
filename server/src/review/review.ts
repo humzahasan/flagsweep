@@ -11,7 +11,7 @@ import type { Config } from '../config.ts'
 import { listFlags } from '../flags/index.ts'
 import { git, repoRoot } from '../git.ts'
 import type { Run } from '../types.ts'
-import { githubRepo, openPullRequest, signIn, type GitHub } from './github.ts'
+import { checkAccess, githubRepo, openPullRequest, signIn, type GitHub } from './github.ts'
 
 /** The repo changed since the run, so its diff no longer fits. A person has to look again. */
 class Outdated extends Error {}
@@ -110,6 +110,7 @@ export class Reviewer {
     const branch = config.baseBranch
     const github = await this.github(repo)
     if (github) {
+      await checkAccess(github)
       await git(repo, ['fetch', '-q', address(github), `+refs/heads/${branch}:refs/remotes/origin/${branch}`], signIn(github.token)).catch(() => {
         throw new UserError(`The newest “${branch}” couldn’t be fetched from GitHub. Check the token and “baseBranch”, then approve again.`, 502)
       })

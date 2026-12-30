@@ -5,12 +5,13 @@ An AI agent that finds stale feature flags in a React app and prepares their rem
 - `server/`: Fastify API, agent loop, flag reading, review, evals. TypeScript, run with `tsx`.
 - `console/`: the web console. React and Vite. It imports its types from `server/src/types.ts`.
 - `sample-app/`: the app that gets swept. React in plain JavaScript.
+- `e2e/`: the browser test, on a throwaway repo with a scripted model.
 - `flagsweep.config.json`: which app to sweep and how to read its flag file.
 
 ## Commands
 
 - `npm run dev`: server on 4310, console on 5310
-- `npm test`, `npm run typecheck`, `npm run build`
+- `npm test`, `npm run test:browser`, `npm run typecheck`, `npm run build`
 
 ## Rules
 

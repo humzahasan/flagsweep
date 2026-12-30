@@ -45,7 +45,12 @@ async function call<T>({ api, token }: GitHub, path: string, body?: object): Pro
   if (response.status === 403 || response.status === 404) {
     throw new UserError('The GitHub token can’t open pull requests in this repo. Give it write access to contents and pull requests.', 502)
   }
-  throw new UserError(`GitHub didn’t open the pull request (error ${response.status}). Try to approve again.`, 502)
+  throw new UserError(`GitHub answered with an error (${response.status}). Try to approve again in a minute.`, 502)
+}
+
+/** Finds a wrong token or a missing repo before any other work starts. */
+export async function checkAccess(github: GitHub): Promise<void> {
+  await call(github, `/repos/${github.repo}`)
 }
 
 type PullRequest = { html_url: string }

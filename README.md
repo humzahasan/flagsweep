@@ -100,10 +100,14 @@ npm test
 ```
 
 ```bash
+npm run test:browser
+```
+
+```bash
 npm run typecheck
 ```
 
-The tests use a scripted model, so they need no key and cost nothing.
+The tests use a scripted model, so they need no key and cost nothing. The browser test needs Chromium once: `npx playwright install chromium`.
 
 ## Known limits
 
