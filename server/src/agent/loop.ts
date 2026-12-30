@@ -28,7 +28,7 @@ export const versionOf = (config: Config, model: ModelClient) =>
  * The agent loop: ask the model, run the tools it calls, show it the answers, and repeat until it
  * finishes or meets a limit. Every way out of here is a decision, and a limit is a hand-over.
  */
-export async function runAgent(input: AgentInput): Promise<Finish> {
+export async function runAgent(input: AgentInput): Promise<Finish & { failure?: 'provider' }> {
   const { runId, list, workspace, model, config, store } = input
   const timeouts = input.timeouts ?? defaultTimeouts
   const { steps: maxSteps, runCost } = config.limits
@@ -55,7 +55,8 @@ export async function runAgent(input: AgentInput): Promise<Finish> {
         : error instanceof ModelError ? error.message : 'The model call failed. The server log has the details.'
       if (!(error instanceof TimeoutError || error instanceof ModelError)) console.error(error)
       store.addEvent(runId, { kind: 'model', name: model.id, step: steps + 1, error: reason, latencyMs: since(started) })
-      return handOver(reason)
+      // The evals must not count this against the agent.
+      return { ...handOver(reason), ...(error instanceof ModelError ? { failure: 'provider' as const } : {}) }
     }
     cost += costOf(model.price, reply)
     store.updateRun(runId, { cost })

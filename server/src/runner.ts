@@ -167,10 +167,13 @@ export class Runner {
     const run = store.move(id, ['queued'], 'running', { model: model.id, agentVersion: versionOf(config, model) })
     if (!run) return
     await this.inWorkspace(id, async (workspace, list) => {
-      const { decision, reason, diff, check, stopped = false } = await runAgent({
+      const { decision, reason, diff, check, stopped = false, failure } = await runAgent({
         runId: id, flag: run.flag, list, workspace, model, config, store, ...(timeouts ? { timeouts } : {}),
       })
       const to = decision === 'leave' ? 'left' : decision === 'hand_over' ? 'handed' : 'review'
+      // A wrong key or an empty account fails every flag, so the rest of the queue waits.
+      const sweep = run.sweepId ? store.sweep(run.sweepId) : null
+      if (failure && sweep?.state === 'running') store.updateSweep(sweep.id, { state: 'paused', note: reason })
       store.move(id, ['running'], to, { decision, reason, diff, check, stopped })
     })
   }

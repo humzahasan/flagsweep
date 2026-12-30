@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { describe, expect, test } from 'vitest'
 import { ModelError, type ModelClient } from '../src/models/client.ts'
 import { scriptedModel } from '../src/models/scripted.ts'
-import type { FlagsView, Run } from '../src/types.ts'
+import type { FlagsView, Run, SweepStatus } from '../src/types.ts'
 import { finish, get, git, post, settled, start, sweepEnded as ended } from './helpers.ts'
 
 /** The flags in the small app that need a run. */
@@ -133,6 +133,10 @@ test('a sweep asks again only when the code changed or the run was stopped', asy
     },
   })
   await sweepNow(app)
+  while ((await get<SweepStatus>(app, '/api/sweep')).state === 'paused') {
+    await post(app, '/api/sweep/continue')
+    await ended(app)
+  }
   const sweepable = async () => (await get<FlagsView>(app, '/api/flags')).sweepable.sort()
   expect(await sweepable()).toEqual(['old-banner'])
 
@@ -142,6 +146,14 @@ test('a sweep asks again only when the code changed or the run was stopped', asy
 
   git(target, 'commit', '-q', '--allow-empty', '-m', 'New code')
   expect(await sweepable()).toEqual(needRun)
+})
+
+test('a provider error pauses the sweep, so the other flags do not fail the same way', async () => {
+  const { app } = start({
+    model: { ...quick(), next: async () => { throw new ModelError('The API key was not accepted.') } },
+    config: { limits: { steps: 15, runCost: 0.5, sweepCost: 5, atOnce: 1 } },
+  })
+  expect(await sweepNow(app)).toMatchObject({ state: 'paused', note: 'The API key was not accepted.', counts: { handed: 1, queued: 3 } })
 })
 
 test('a sweep with nothing to do, or without a model, says so', async () => {

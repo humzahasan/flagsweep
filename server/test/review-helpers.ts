@@ -29,7 +29,8 @@ export async function fakeGitHub(target: string) {
     const body = text ? JSON.parse(text) : null
     requests.push({ method: request.method!, path: pathname, body, authorization: request.headers.authorization })
     const answer = (status: number, data: unknown) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(data))
-    if (state.fail?.method === request.method) return answer(state.fail.status, { message: `Bad request with ${token}` })
+    const { fail } = state
+    if (fail && fail.method === request.method) return answer(fail.status, { message: `Bad request with ${token}` })
     if (pathname === '/repos/acme/shop') return answer(200, { full_name: 'acme/shop' })
     if (request.method === 'GET') return answer(200, pulls.filter((p) => `acme:${p.head}` === searchParams.get('head')))
     pulls.push({ head: body.head, html_url: `https://github.com/acme/shop/pull/${pulls.length + 1}` })
