@@ -19,7 +19,7 @@ Start run
        reject  → you say why, and the run ends
 ```
 
-The model picks each step, so the order can vary. It works in a temporary copy, and none of its tools can write to your repo, push or merge.
+The model picks each step, so the order can vary. The code it reads is sent to the model provider that you choose. Files that usually hold secrets, such as `.env`, `.npmrc` and private keys, are left out. It works in a temporary copy, and none of its tools can write to your repo, push or merge.
 
 | Flag | Decision |
 |---|---|

@@ -42,7 +42,8 @@ export function createApp(deps: Deps): FastifyInstance {
     const host = request.headers.host ?? ''
     if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)) throw new UserError('Open FlagSweep on localhost', 403)
     const { origin } = request.headers
-    if (request.method !== 'GET' && origin && new URL(origin).host !== host) throw new UserError('Requests from other sites are blocked', 403)
+    const sameSite = !origin || origin === `http://${host}`
+    if (request.method !== 'GET' && !sameSite) throw new UserError('Requests from other sites are blocked', 403)
   })
 
   app.setErrorHandler((error, _request, reply) => {

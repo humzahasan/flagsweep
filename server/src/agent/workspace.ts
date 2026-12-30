@@ -7,7 +7,7 @@ import { git, headCommit, repoRoot } from '../git.ts'
 
 const skippedFolders = new Set(['node_modules', 'dist', 'build', 'coverage'])
 /** Never copied, so the model can't read them even when a repo has them committed. */
-const secret = /^\.env|\.(pem|key|p12)$/i
+const secret = /^\.env|^\.(npmrc|yarnrc|yarnrc\.yml|netrc|pypirc)$|^id_(rsa|dsa|ecdsa|ed25519)|\.(pem|key|p12|pfx|jks|keystore)$/i
 
 // The user's own git settings (hooks, signing, line endings) must not change the diff.
 const plainGit = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }

@@ -176,11 +176,11 @@ export class Tools {
       if (before.indexOf(find, at + 1) >= 0) return error(`This text is in ${file} more than once, so nothing was changed. Include more lines around it:\n${edit.find}`)
       next.set(file, before.slice(0, at) + replace + before.slice(at + find.length))
     }
-    const deleted: string[] = []
+    const deleted = new Set<string>()
     for (const path of removals) {
       const file = this.editable(path)
       if (typeof file !== 'string') return file
-      deleted.push(file)
+      deleted.add(file)
     }
 
     this.baseline ??= checkCode(this.workspace.target, this.config.source)

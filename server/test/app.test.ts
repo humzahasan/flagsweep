@@ -28,6 +28,9 @@ test('another website cannot use the server through the browser', async () => {
   const app = open()
   const otherSite = await app.inject({ method: 'POST', url: '/api/runs', headers: { host: 'localhost:4310', origin: 'https://evil.example' } })
   expect(otherSite.statusCode).toBe(403)
+  // What a browser sends from a sandboxed frame or a local file.
+  const hidden = await app.inject({ method: 'POST', url: '/api/runs', headers: { host: 'localhost:4310', origin: 'null' } })
+  expect(hidden.statusCode).toBe(403)
   const otherName = await app.inject({ url: '/api/settings', headers: { host: 'evil.example' } })
   expect(otherName.statusCode).toBe(403)
 })

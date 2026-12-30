@@ -22,9 +22,11 @@ describe('the tools', () => {
   })
 
   test('cannot see secrets, packages or anything outside the app', async () => {
-    const files = { ...smallApp, '.env': 'TOP_SECRET=1', 'src/deploy.pem': 'TOP_SECRET', 'node_modules/x/index.js': 'TOP_SECRET' }
+    const files = {
+      ...smallApp, '.env': 'TOP_SECRET=1', 'src/deploy.pem': 'TOP_SECRET', '.npmrc': '//registry/:_authToken=TOP_SECRET', 'node_modules/x/index.js': 'TOP_SECRET',
+    }
     expect(output(await one({ call: 'search_code', input: { text: 'TOP_SECRET' } }, files, true), 'search_code')).toBe('No file contains "TOP_SECRET".')
-    for (const path of ['.env', '../../../../etc/passwd', '/etc/passwd', 'node_modules/x/index.js']) {
+    for (const path of ['.env', '.npmrc', '../../../../etc/passwd', '/etc/passwd', 'node_modules/x/index.js']) {
       expect(output(await one({ call: 'read_file', input: { path } }, files), 'read_file')).toContain('There is no file')
     }
   })
@@ -33,6 +35,11 @@ describe('the tools', () => {
     const [first] = removeNewTable.edits
     const events = await one({ call: 'propose_change', input: { edits: [first, { path: 'src/App.jsx', find: 'rows', replace: '' }] } })
     expect(output(events, 'propose_change')).toContain('more than once, so nothing was changed')
+  })
+
+  test('delete a file once when it is named twice', async () => {
+    const twice = { ...removeNewTable, delete: ['src/OldTable.jsx', './src/OldTable.jsx'] }
+    expect(output(await one({ call: 'propose_change', input: twice }), 'propose_change')).toContain('Done. The difference so far:')
   })
 
   test('show only the errors that the edits caused', async () => {
