@@ -14,7 +14,9 @@ describe('the tools', () => {
 
   test('show facts about flags but not what to do with them', async () => {
     const all = output(await one({ call: 'list_flags' }), 'list_flags')
-    expect(all).toContain('panic: on for 100% of users, last changed 400 days ago, marked permanent')
+    expect(all).toContain('panic: on for everyone, last changed 400 days ago, marked permanent')
+    expect(all).toContain('old-banner: off for everyone, ')
+    expect(all).toContain('half-on: on for 30% of users, ')
     expect(all.split('\n')).toHaveLength(7)
     const typo = output(await one({ call: 'list_flags', input: { name: 'new-tabel' } }), 'list_flags')
     expect(typo).toContain('"new-tabel" isn\'t in the flag file.')

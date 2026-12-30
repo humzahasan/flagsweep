@@ -44,7 +44,7 @@ a { color: inherit; }
 .page { max-width: 1120px; margin: 0 auto; padding: 28px 20px 64px; }
 .page > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
 
-button { font: inherit; font-weight: 600; min-height: 36px; padding: 0 14px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; }
+button { font: inherit; font-weight: 600; min-height: 36px; padding: 6px 14px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; }
 button:hover:not(:disabled) { background: var(--raised); }
 button.main { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 button.main:hover:not(:disabled) { background: var(--ink); opacity: 0.88; }

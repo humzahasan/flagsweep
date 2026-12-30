@@ -247,5 +247,7 @@ export const readsOf = (name: string, config: Config): Site[] => scanCode(config
 
 function describe(flag: Flag): string {
   const age = flag.age.days === null ? 'age unknown' : `last changed ${flag.age.days} days ago${flag.age.source === 'estimated' ? ' (counted from the date it was added)' : ''}`
-  return `${flag.name}: on for ${flag.rollout}% of users, ${age}${flag.permanent ? ', marked permanent' : ''}`
+  // In words, because "on for 0%" gets misread.
+  const state = flag.rollout === 0 ? 'off for everyone' : flag.rollout === 100 ? 'on for everyone' : `on for ${flag.rollout}% of users`
+  return `${flag.name}: ${state}, ${age}${flag.permanent ? ', marked permanent' : ''}`
 }
