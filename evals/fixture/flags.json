@@ -1,0 +1,983 @@
+{
+  "flags": [
+    {
+      "key": "image-zoom",
+      "description": "Zoom on product pictures.",
+      "rollout": 100,
+      "createdAt": "2025-05-16"
+    },
+    {
+      "key": "international-duties",
+      "description": "Shows import duty at checkout.",
+      "rollout": 5,
+      "createdAt": "2026-11-24",
+      "updatedAt": "2026-11-24"
+    },
+    {
+      "key": "refund-reason-report",
+      "description": "Report of why orders are refunded.",
+      "rollout": 50,
+      "createdAt": "2026-07-19"
+    },
+    {
+      "key": "margin-column",
+      "description": "Adds a margin column to the table.",
+      "rollout": 0,
+      "createdAt": "2026-04-18",
+      "updatedAt": "2026-06-16"
+    },
+    {
+      "key": "abandoned-cart-emails",
+      "createdAt": "2026-06-09",
+      "updatedAt": "2026-08-07",
+      "rollout": 100,
+      "description": "Emails a reminder about an unfinished basket."
+    },
+    {
+      "key": "credit-limit-check",
+      "description": "Checks a trade account limit.",
+      "rollout": 75,
+      "createdAt": "2025-12-15",
+      "updatedAt": "2026-04-25"
+    },
+    {
+      "key": "new-export-dialog",
+      "description": "Choose which columns to export in a dialog.",
+      "rollout": 0,
+      "createdAt": "2025-12-15",
+      "updatedAt": "2026-01-26"
+    },
+    {
+      "key": "onboarding-tour",
+      "description": "Short tour for new staff.",
+      "rollout": 5,
+      "createdAt": "2025-06-22",
+      "updatedAt": "2025-08-04"
+    },
+    {
+      "key": "sms-notifications",
+      "description": "Text messages about delivery.",
+      "rollout": 100,
+      "createdAt": "2025-09-28"
+    },
+    {
+      "key": "role-permissions",
+      "description": "Limits what each staff role can do.",
+      "rollout": 5,
+      "createdAt": "2025-05-12",
+      "updatedAt": "2025-06-10"
+    },
+    {
+      "key": "audit-history-tab",
+      "createdAt": "2025-04-25",
+      "rollout": 100,
+      "description": "History of changes to an order."
+    },
+    {
+      "key": "warranty-registration",
+      "createdAt": "2026-07-28",
+      "updatedAt": "2026-08-31",
+      "rollout": 100,
+      "description": "Register a product warranty."
+    },
+    {
+      "key": "column-pinning",
+      "description": "Keeps the order number column in view when scrolling sideways.",
+      "rollout": 100,
+      "createdAt": "2025-04-07",
+      "updatedAt": "2025-06-03"
+    },
+    {
+      "key": "coupon-stacking",
+      "description": "Lets two discount codes apply to one basket.",
+      "rollout": 25,
+      "createdAt": "2025-06-03",
+      "updatedAt": "2025-08-12"
+    },
+    {
+      "key": "packaging-preferences",
+      "rollout": 100,
+      "description": "Customer picks plastic-free packaging.",
+      "createdAt": "2026-06-09"
+    },
+    {
+      "key": "one-page-checkout",
+      "description": "Checkout on a single page.",
+      "rollout": 100,
+      "createdAt": "2026-11-12"
+    },
+    {
+      "key": "order-merge-tool",
+      "rollout": 100,
+      "description": "Merge two orders from one customer.",
+      "updatedAt": "2025-11-16",
+      "createdAt": "2025-05-31"
+    },
+    {
+      "key": "manual-order-entry",
+      "description": "Staff create orders by phone.",
+      "rollout": 100,
+      "createdAt": "2026-11-17",
+      "updatedAt": "2026-11-17"
+    },
+    {
+      "key": "smart-reorder",
+      "description": "One click to order the same again.",
+      "rollout": 100,
+      "createdAt": "2025-08-25",
+      "updatedAt": "2025-10-13"
+    },
+    {
+      "key": "pos-sync",
+      "description": "Matches in-store sales with online stock.",
+      "rollout": 50,
+      "createdAt": "2026-09-01"
+    },
+    {
+      "key": "density-compact",
+      "description": "Shorter table rows.",
+      "rollout": 100,
+      "createdAt": "2026-05-02",
+      "updatedAt": "2026-05-29"
+    },
+    {
+      "key": "dark-mode-toggle",
+      "description": "Lets each person pick a light or dark theme.",
+      "rollout": 100,
+      "createdAt": "2026-02-20",
+      "updatedAt": "2026-05-25"
+    },
+    {
+      "key": "payment-retry",
+      "description": "Tries a failed card again.",
+      "rollout": 100,
+      "createdAt": "2025-12-29",
+      "updatedAt": "2026-01-06",
+      "permanent": true
+    },
+    {
+      "key": "delivery-photo-proof",
+      "description": "Courier photo on the order.",
+      "rollout": 50,
+      "createdAt": "2025-06-07"
+    },
+    {
+      "key": "subscription-boxes",
+      "description": "Recurring monthly orders.",
+      "rollout": 100,
+      "createdAt": "2025-07-14",
+      "updatedAt": "2025-08-31"
+    },
+    {
+      "key": "order-notes",
+      "createdAt": "2026-02-19",
+      "updatedAt": "2026-12-12",
+      "rollout": 100,
+      "description": "Team notes on an order."
+    },
+    {
+      "key": "category-mega-menu",
+      "description": "Wide menu with category pictures.",
+      "rollout": 100,
+      "createdAt": "2025-09-09"
+    },
+    {
+      "key": "draft-orders",
+      "createdAt": "2025-05-02",
+      "rollout": 25,
+      "description": "Save an unfinished order."
+    },
+    {
+      "key": "paypal-express",
+      "createdAt": "2025-03-30",
+      "rollout": 5,
+      "description": "PayPal shortcut from the basket."
+    },
+    {
+      "key": "lazy-reviews",
+      "rollout": 100,
+      "description": "Loads reviews when scrolled to.",
+      "updatedAt": "2026-01-28",
+      "createdAt": "2025-12-25"
+    },
+    {
+      "key": "kanban-fulfilment",
+      "description": "Board view of orders by stage.",
+      "rollout": 0,
+      "createdAt": "2025-05-21",
+      "updatedAt": "2025-06-04"
+    },
+    {
+      "key": "sticky-header",
+      "description": "Keeps the column headings in view while the table scrolls.",
+      "rollout": 100,
+      "createdAt": "2026-01-01",
+      "updatedAt": "2026-03-08"
+    },
+    {
+      "key": "supplier-portal",
+      "description": "Suppliers see their purchase orders.",
+      "rollout": 100,
+      "createdAt": "2026-06-29",
+      "updatedAt": "2026-09-17"
+    },
+    {
+      "key": "support-ticket-links",
+      "rollout": 0,
+      "description": "Links orders to support tickets.",
+      "updatedAt": "2025-09-17",
+      "createdAt": "2025-04-02"
+    },
+    {
+      "key": "homepage-hero-v3",
+      "rollout": 50,
+      "description": "New large banner on the home page.",
+      "updatedAt": "2026-12-16",
+      "createdAt": "2026-05-22"
+    },
+    {
+      "key": "status-timeline",
+      "description": "Shows how far an order has got.",
+      "rollout": 100,
+      "createdAt": "2026-02-15",
+      "updatedAt": "2026-07-07"
+    },
+    {
+      "key": "warehouse-transfers",
+      "description": "Move stock between warehouses.",
+      "rollout": 5,
+      "createdAt": "2025-04-11"
+    },
+    {
+      "key": "tiered-wholesale-pricing",
+      "description": "Prices that drop with quantity.",
+      "rollout": 100,
+      "createdAt": "2026-04-27",
+      "updatedAt": "2026-10-10"
+    },
+    {
+      "key": "slack-order-alerts",
+      "description": "Posts large orders to a chat channel.",
+      "rollout": 100,
+      "createdAt": "2025-04-15",
+      "updatedAt": "2025-10-08"
+    },
+    {
+      "key": "loyalty-points",
+      "description": "Customers earn points on each purchase.",
+      "rollout": 5,
+      "createdAt": "2025-10-20",
+      "updatedAt": "2025-11-14"
+    },
+    {
+      "key": "daily-digest-email",
+      "description": "Morning summary for the team.",
+      "rollout": 100,
+      "createdAt": "2025-12-29"
+    },
+    {
+      "key": "marketplace-import",
+      "rollout": 5,
+      "description": "Pulls in orders from marketplaces.",
+      "createdAt": "2026-06-25"
+    },
+    {
+      "key": "summary-cards",
+      "description": "Order count and revenue figures above the table.",
+      "rollout": 100,
+      "createdAt": "2025-12-15",
+      "updatedAt": "2026-02-07"
+    },
+    {
+      "key": "purchase-order-drafts",
+      "createdAt": "2025-07-24",
+      "rollout": 50,
+      "description": "Drafts reorders for low stock."
+    },
+    {
+      "key": "column-chooser",
+      "description": "Pick which columns to show.",
+      "rollout": 0,
+      "createdAt": "2026-06-09",
+      "updatedAt": "2026-12-23"
+    },
+    {
+      "key": "cohort-report",
+      "rollout": 0,
+      "description": "Repeat purchase report by month.",
+      "createdAt": "2025-05-23"
+    },
+    {
+      "key": "apple-pay-button",
+      "description": "Apple Pay on the basket page.",
+      "rollout": 100,
+      "createdAt": "2026-09-04",
+      "updatedAt": "2026-09-21"
+    },
+    {
+      "key": "api-webhooks-v2",
+      "description": "New format for outgoing webhooks.",
+      "rollout": 100,
+      "createdAt": "2025-06-19",
+      "updatedAt": "2025-10-24"
+    },
+    {
+      "key": "express-checkout-bar",
+      "description": "Payment shortcuts above the form.",
+      "rollout": 0,
+      "createdAt": "2025-04-18",
+      "updatedAt": "2025-05-20"
+    },
+    {
+      "key": "relative-dates",
+      "description": "Shows order dates as time passed, such as 3 days ago.",
+      "rollout": 100
+    },
+    {
+      "key": "advanced-date-range",
+      "description": "Pick any start and end date.",
+      "rollout": 10,
+      "createdAt": "2025-01-20",
+      "updatedAt": "2025-06-04"
+    },
+    {
+      "key": "split-shipments",
+      "description": "Send one order in several parcels.",
+      "rollout": 100,
+      "createdAt": "2025-03-20"
+    },
+    {
+      "key": "preorder-support",
+      "description": "Sell items before they arrive.",
+      "rollout": 5,
+      "createdAt": "2025-12-16",
+      "updatedAt": "2026-06-14"
+    },
+    {
+      "key": "tax-id-field",
+      "description": "Business tax number at checkout.",
+      "rollout": 100,
+      "createdAt": "2026-11-18"
+    },
+    {
+      "key": "inventory-forecast",
+      "description": "Predicts when stock will run out.",
+      "rollout": 100
+    },
+    {
+      "key": "mobile-scan-app",
+      "description": "Phone view for warehouse staff.",
+      "rollout": 100,
+      "createdAt": "2025-09-15"
+    },
+    {
+      "key": "carrier-rate-shopping",
+      "rollout": 75,
+      "description": "Picks the cheapest carrier for each parcel."
+    },
+    {
+      "key": "checkout-rate-limit",
+      "description": "Slows repeated payment attempts.",
+      "rollout": 100,
+      "createdAt": "2026-02-22",
+      "updatedAt": "2026-06-01",
+      "permanent": true
+    },
+    {
+      "key": "bundle-pricing",
+      "description": "A lower price for a set of products.",
+      "rollout": 5,
+      "createdAt": "2025-02-03",
+      "updatedAt": "2025-07-14"
+    },
+    {
+      "key": "customer-history",
+      "description": "Lists other orders from the same customer.",
+      "rollout": 100,
+      "createdAt": "2025-09-28",
+      "updatedAt": "2025-10-25"
+    },
+    {
+      "key": "multi-location-stock",
+      "description": "Stock counts per location.",
+      "rollout": 25,
+      "createdAt": "2025-07-21"
+    },
+    {
+      "key": "klarna-instalments",
+      "description": "Pay in instalments.",
+      "rollout": 0,
+      "createdAt": "2026-05-24",
+      "updatedAt": "2026-06-06"
+    },
+    {
+      "key": "local-courier-option",
+      "description": "Same-day courier in town.",
+      "rollout": 100,
+      "createdAt": "2025-05-16"
+    },
+    {
+      "key": "duplicate-order-warning",
+      "rollout": 75,
+      "description": "Warns when an order looks repeated.",
+      "createdAt": "2025-10-23"
+    },
+    {
+      "key": "order-timeline-emails",
+      "description": "Emails at each order stage.",
+      "rollout": 100,
+      "createdAt": "2026-02-20"
+    },
+    {
+      "key": "help-centre-search",
+      "description": "Search box in the help pages.",
+      "rollout": 100,
+      "createdAt": "2025-10-02"
+    },
+    {
+      "key": "bulk-fulfil",
+      "description": "Mark several paid orders as shipped together.",
+      "rollout": 100,
+      "createdAt": "2026-01-25",
+      "updatedAt": "2026-11-13"
+    },
+    {
+      "key": "export-pdf",
+      "description": "Export orders as a PDF through the print window.",
+      "rollout": 100,
+      "createdAt": "2025-07-27",
+      "updatedAt": "2025-10-22"
+    },
+    {
+      "key": "currency-switcher",
+      "rollout": 5,
+      "description": "Shows prices in other currencies.",
+      "updatedAt": "2026-08-18",
+      "createdAt": "2026-03-03"
+    },
+    {
+      "key": "back-in-stock-alerts",
+      "description": "Tells customers when a product returns.",
+      "rollout": 0,
+      "createdAt": "2025-02-03"
+    },
+    {
+      "key": "holiday-banner",
+      "description": "Seasonal banner across the shop.",
+      "rollout": 0,
+      "createdAt": "2026-04-13"
+    },
+    {
+      "key": "backorder-messaging",
+      "rollout": 10,
+      "description": "Explains delays on backordered items.",
+      "createdAt": "2025-03-21"
+    },
+    {
+      "key": "click-and-collect",
+      "description": "Collect orders from the shop.",
+      "rollout": 0,
+      "createdAt": "2026-07-29"
+    },
+    {
+      "key": "infinite-scroll-catalog",
+      "description": "Loads more products while scrolling.",
+      "rollout": 75,
+      "createdAt": "2026-12-11"
+    },
+    {
+      "key": "typo-tolerant-search",
+      "description": "Finds products despite spelling mistakes.",
+      "rollout": 0,
+      "createdAt": "2025-08-29",
+      "updatedAt": "2025-11-29"
+    },
+    {
+      "key": "refund-approval-step",
+      "description": "A second person approves large refunds.",
+      "rollout": 100,
+      "createdAt": "2025-03-21"
+    },
+    {
+      "key": "wishlist-sharing",
+      "description": "Share a wishlist by link.",
+      "rollout": 0,
+      "createdAt": "2026-05-19"
+    },
+    {
+      "key": "ai-summary",
+      "description": "A short written summary at the top of an order.",
+      "rollout": 0,
+      "createdAt": "2025-07-28",
+      "updatedAt": "2025-12-01"
+    },
+    {
+      "key": "bulk-price-editor",
+      "description": "Edit many prices at once.",
+      "rollout": 100,
+      "createdAt": "2025-07-17"
+    },
+    {
+      "key": "review-reminders",
+      "description": "Asks for a review after delivery.",
+      "rollout": 100,
+      "createdAt": "2026-07-08"
+    },
+    {
+      "key": "flash-sale-timer",
+      "rollout": 100,
+      "description": "Countdown on short sales.",
+      "updatedAt": "2025-07-01",
+      "createdAt": "2025-01-03"
+    },
+    {
+      "key": "gift-wrap-option",
+      "description": "Offer gift wrapping at checkout.",
+      "rollout": 100,
+      "createdAt": "2026-02-11",
+      "updatedAt": "2026-06-30"
+    },
+    {
+      "key": "store-credit-refunds",
+      "description": "Refund as store credit.",
+      "rollout": 50,
+      "createdAt": "2025-08-04",
+      "updatedAt": "2025-10-31"
+    },
+    {
+      "key": "fraud-score-column",
+      "createdAt": "2026-12-14",
+      "updatedAt": "2026-12-14",
+      "rollout": 10,
+      "description": "Risk score next to each order."
+    },
+    {
+      "key": "search-synonyms",
+      "createdAt": "2026-03-16",
+      "updatedAt": "2026-05-02",
+      "rollout": 10,
+      "description": "Treats similar words as the same search."
+    },
+    {
+      "key": "bulk-enquiry-form",
+      "createdAt": "2026-04-05",
+      "updatedAt": "2026-11-16",
+      "rollout": 50,
+      "description": "Form for large orders."
+    },
+    {
+      "key": "order-map-view",
+      "description": "Delivery addresses on a map.",
+      "rollout": 0,
+      "createdAt": "2025-02-27",
+      "updatedAt": "2025-07-21"
+    },
+    {
+      "key": "density-cozy",
+      "description": "Taller table rows.",
+      "rollout": 0,
+      "createdAt": "2025-08-15",
+      "updatedAt": "2026-01-03"
+    },
+    {
+      "key": "digital-downloads",
+      "description": "Sell files with instant delivery.",
+      "rollout": 5
+    },
+    {
+      "key": "staff-mentions",
+      "description": "Mention a colleague in a note.",
+      "rollout": 100,
+      "createdAt": "2026-02-28",
+      "updatedAt": "2026-10-25"
+    },
+    {
+      "key": "live-updates",
+      "description": "Refreshes order statuses while the page is open.",
+      "rollout": 100,
+      "createdAt": "2025-03-17",
+      "updatedAt": "2025-05-05",
+      "permanent": true
+    },
+    {
+      "key": "tablet-pos-layout",
+      "createdAt": "2026-03-23",
+      "rollout": 10,
+      "description": "Wider layout for shop tablets."
+    },
+    {
+      "key": "canned-replies",
+      "description": "Saved answers for common questions.",
+      "rollout": 10,
+      "createdAt": "2025-05-24"
+    },
+    {
+      "key": "keyboard-shortcuts",
+      "description": "Press / to jump to search.",
+      "rollout": 100,
+      "createdAt": "2026-10-04",
+      "updatedAt": "2026-11-24"
+    },
+    {
+      "key": "quick-filters",
+      "rollout": 30,
+      "description": "One-click filters above the table.",
+      "updatedAt": "2025-05-02",
+      "createdAt": "2025-04-27"
+    },
+    {
+      "key": "invoice-payment-terms",
+      "rollout": 0,
+      "description": "Thirty-day payment for trade accounts.",
+      "updatedAt": "2026-05-17",
+      "createdAt": "2026-03-12"
+    },
+    {
+      "key": "related-products",
+      "description": "Suggestions under each product.",
+      "rollout": 100,
+      "createdAt": "2026-04-29",
+      "updatedAt": "2026-09-02"
+    },
+    {
+      "key": "vat-invoice-download",
+      "description": "Customers download a VAT invoice.",
+      "rollout": 100,
+      "createdAt": "2026-11-06"
+    },
+    {
+      "key": "referral-rewards",
+      "rollout": 100,
+      "description": "Credit for customers who bring a friend.",
+      "updatedAt": "2026-05-01",
+      "createdAt": "2026-03-22"
+    },
+    {
+      "key": "carbon-offset-option",
+      "description": "Pay to offset delivery emissions.",
+      "rollout": 100,
+      "createdAt": "2026-04-11",
+      "updatedAt": "2026-05-17"
+    },
+    {
+      "key": "accounting-sync",
+      "description": "Sends sales to the accounting package.",
+      "rollout": 100,
+      "createdAt": "2026-01-23",
+      "updatedAt": "2026-02-04"
+    },
+    {
+      "key": "contact-form-attachments",
+      "description": "Attach files to a support message.",
+      "rollout": 100,
+      "createdAt": "2026-01-06",
+      "updatedAt": "2026-10-17"
+    },
+    {
+      "key": "price-drop-alerts",
+      "description": "Tells customers when a price falls.",
+      "rollout": 75,
+      "createdAt": "2026-07-12",
+      "updatedAt": "2026-10-25"
+    },
+    {
+      "key": "column-resize",
+      "description": "Drag a column edge to change its width.",
+      "rollout": 50,
+      "createdAt": "2026-10-12",
+      "updatedAt": "2026-12-19"
+    },
+    {
+      "key": "order-tags",
+      "description": "Free-form tags on orders.",
+      "rollout": 25,
+      "createdAt": "2025-07-13",
+      "updatedAt": "2025-08-11"
+    },
+    {
+      "key": "delivery-date-picker",
+      "description": "Customer chooses a delivery day.",
+      "rollout": 50,
+      "createdAt": "2026-08-07",
+      "updatedAt": "2026-09-04"
+    },
+    {
+      "key": "address-autocomplete",
+      "description": "Suggests addresses while the customer types.",
+      "rollout": 100,
+      "createdAt": "2024-12-04",
+      "updatedAt": "2025-05-25"
+    },
+    {
+      "key": "revenue-chart",
+      "description": "Chart of revenue over time.",
+      "rollout": 25,
+      "createdAt": "2026-11-30",
+      "updatedAt": "2026-11-30"
+    },
+    {
+      "key": "copy-order-id",
+      "description": "Button that copies the order number.",
+      "rollout": 100,
+      "createdAt": "2025-12-11"
+    },
+    {
+      "key": "product-video",
+      "description": "Video on the product page.",
+      "rollout": 100,
+      "createdAt": "2026-04-15"
+    },
+    {
+      "key": "label-printing-queue",
+      "description": "Queue of shipping labels to print.",
+      "rollout": 0,
+      "createdAt": "2026-07-17"
+    },
+    {
+      "key": "low-stock-badge",
+      "rollout": 50,
+      "description": "Badge on products that are running out.",
+      "updatedAt": "2026-07-30",
+      "createdAt": "2026-03-12"
+    },
+    {
+      "key": "courier-tracking-page",
+      "description": "Branded tracking page.",
+      "rollout": 100,
+      "createdAt": "2026-12-09",
+      "updatedAt": "2026-12-09"
+    },
+    {
+      "key": "late-delivery-credit",
+      "description": "Automatic credit for late parcels.",
+      "rollout": 100,
+      "createdAt": "2025-07-19",
+      "updatedAt": "2025-08-19"
+    },
+    {
+      "key": "cookie-banner-v2",
+      "rollout": 100,
+      "description": "Updated consent banner.",
+      "updatedAt": "2025-04-14",
+      "createdAt": "2025-02-09"
+    },
+    {
+      "key": "charity-round-up",
+      "description": "Round the total up for charity.",
+      "rollout": 75,
+      "createdAt": "2025-08-27"
+    },
+    {
+      "key": "bulk-select",
+      "description": "Checkboxes to select several orders at once.",
+      "rollout": 100,
+      "createdAt": "2025-10-15",
+      "updatedAt": "2026-01-11"
+    },
+    {
+      "key": "student-discount",
+      "rollout": 75,
+      "description": "Discount for verified students.",
+      "updatedAt": "2026-12-22",
+      "createdAt": "2026-05-03"
+    },
+    {
+      "key": "new-basket-icon",
+      "description": "Updated basket icon.",
+      "rollout": 75,
+      "createdAt": "2025-03-16",
+      "updatedAt": "2025-05-06"
+    },
+    {
+      "key": "top-products-widget",
+      "description": "Best sellers on the home screen.",
+      "rollout": 10,
+      "createdAt": "2026-01-24"
+    },
+    {
+      "key": "remote-images",
+      "description": "Loads product pictures from the image host.",
+      "rollout": 100,
+      "createdAt": "2025-11-01",
+      "updatedAt": "2026-03-15"
+    },
+    {
+      "key": "crm-sync",
+      "description": "Sends customers to the CRM.",
+      "rollout": 0,
+      "createdAt": "2026-05-31",
+      "updatedAt": "2026-10-15"
+    },
+    {
+      "key": "delivery-estimate",
+      "description": "Shows the date an order is due to arrive.",
+      "rollout": 10,
+      "createdAt": "2026-03-09",
+      "updatedAt": "2026-12-19"
+    },
+    {
+      "key": "recently-viewed",
+      "description": "Row of products the customer looked at.",
+      "rollout": 100,
+      "createdAt": "2025-11-28",
+      "updatedAt": "2026-01-07"
+    },
+    {
+      "key": "product-qa",
+      "rollout": 25,
+      "description": "Questions and answers on products."
+    },
+    {
+      "key": "size-guide-modal",
+      "description": "Size guide in a pop-up.",
+      "rollout": 75,
+      "createdAt": "2026-01-30",
+      "updatedAt": "2026-07-27"
+    },
+    {
+      "key": "command-palette",
+      "rollout": 100,
+      "description": "Keyboard menu for common actions.",
+      "createdAt": "2026-08-27"
+    },
+    {
+      "key": "google-pay-button",
+      "description": "Google Pay on the basket page.",
+      "rollout": 10,
+      "createdAt": "2025-12-17",
+      "updatedAt": "2026-04-27"
+    },
+    {
+      "key": "black-friday-queue",
+      "description": "Waiting room during busy sales.",
+      "rollout": 25,
+      "createdAt": "2025-12-25"
+    },
+    {
+      "key": "cart-upsell-drawer",
+      "description": "Suggests add-ons in the basket.",
+      "rollout": 50,
+      "createdAt": "2026-06-25",
+      "updatedAt": "2026-10-31"
+    },
+    {
+      "key": "review-photos",
+      "createdAt": "2025-08-10",
+      "updatedAt": "2025-09-06",
+      "rollout": 25,
+      "description": "Photos in customer reviews."
+    },
+    {
+      "key": "print-packing-slip",
+      "rollout": 20,
+      "description": "Prints a packing slip for one order.",
+      "updatedAt": "2026-06-09",
+      "createdAt": "2026-03-27"
+    },
+    {
+      "key": "guest-checkout-v2",
+      "description": "Shorter checkout for people without an account.",
+      "rollout": 100,
+      "createdAt": "2025-12-26",
+      "updatedAt": "2026-03-12"
+    },
+    {
+      "key": "two-step-login",
+      "description": "Second sign-in step for staff.",
+      "rollout": 100
+    },
+    {
+      "key": "newsletter-popup",
+      "description": "Sign-up box for new visitors.",
+      "rollout": 50,
+      "createdAt": "2026-03-04",
+      "updatedAt": "2026-08-25"
+    },
+    {
+      "key": "barcode-scanning",
+      "description": "Scan items while packing.",
+      "rollout": 0
+    },
+    {
+      "key": "export-csv",
+      "description": "Export orders as a CSV file.",
+      "rollout": 100,
+      "createdAt": "2025-07-05",
+      "updatedAt": "2025-08-25"
+    },
+    {
+      "key": "returns-portal",
+      "description": "Customers start a return online.",
+      "rollout": 100,
+      "createdAt": "2025-05-21"
+    },
+    {
+      "key": "pick-list-view",
+      "description": "Warehouse picking list.",
+      "rollout": 0,
+      "createdAt": "2025-04-12",
+      "updatedAt": "2025-08-25"
+    },
+    {
+      "key": "row-virtualization",
+      "description": "Draws only the rows on screen in long tables.",
+      "rollout": 99,
+      "createdAt": "2026-03-17",
+      "updatedAt": "2026-03-29"
+    },
+    {
+      "key": "exit-intent-offer",
+      "description": "Offer shown as a visitor leaves.",
+      "rollout": 75,
+      "createdAt": "2026-02-20",
+      "updatedAt": "2026-04-11"
+    },
+    {
+      "key": "free-shipping-meter",
+      "description": "Shows how much more earns free shipping.",
+      "rollout": 10,
+      "createdAt": "2025-12-16"
+    },
+    {
+      "key": "chat-widget",
+      "description": "Live chat on the shop.",
+      "rollout": 25,
+      "createdAt": "2026-02-20"
+    },
+    {
+      "key": "session-timeout-warning",
+      "description": "Warns before signing someone out.",
+      "rollout": 100,
+      "createdAt": "2026-06-16",
+      "updatedAt": "2026-10-23"
+    },
+    {
+      "key": "address-risk-warning",
+      "description": "Warns about unusual delivery addresses.",
+      "rollout": 50,
+      "createdAt": "2025-03-07",
+      "updatedAt": "2025-08-27"
+    },
+    {
+      "key": "card-vault",
+      "description": "Saves cards for returning customers.",
+      "rollout": 100,
+      "createdAt": "2026-12-10",
+      "updatedAt": "2026-12-10"
+    },
+    {
+      "key": "faceted-search",
+      "description": "Narrow search results by attribute.",
+      "rollout": 0,
+      "createdAt": "2026-03-25",
+      "updatedAt": "2026-04-30"
+    },
+    {
+      "key": "compact-currency",
+      "description": "Shortens large amounts in the figures above the table.",
+      "rollout": 0,
+      "createdAt": "2026-04-02",
+      "updatedAt": "2026-12-04"
+    }
+  ]
+}

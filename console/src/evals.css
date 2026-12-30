@@ -1,0 +1,52 @@
+.evals-note { margin-top: 6px; max-width: 70ch; }
+.evals-note strong { color: var(--ink); font-weight: 600; }
+.evals-note code { overflow-wrap: anywhere; }
+.evals-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 16px 0; }
+.evals-progress progress { flex: 1 1 220px; height: 6px; accent-color: var(--active); }
+.evals-summary { margin: 28px 0 4px; font-size: 19px; font-weight: 600; line-height: 1.4; max-width: 60ch; }
+.evals-versions { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 16px 0 20px; }
+.evals-versions > div { display: grid; grid-template-columns: minmax(0, auto); gap: 4px; justify-items: start; max-width: 100%; }
+.evals-versions select { max-width: 100%; font-family: var(--mono); font-size: 13px; }
+
+.evals table { font-size: 14px; }
+.evals tbody th { font: inherit; color: var(--ink); }
+.evals tbody th > code { display: block; font-weight: 600; }
+.evals tbody th > .small { display: block; }
+.evals tbody th .tag { margin: 4px 0 0; }
+.evals-situation { width: 24%; }
+.evals-change { width: 1%; }
+.evals-change .tag { margin: 0; }
+/* The line under a case belongs to what failed, when there is something to show. */
+.evals-case tr:has(+ .evals-why) > * { border-bottom: 0; }
+.evals-why td { padding-top: 0; }
+.evals-why summary { cursor: pointer; width: fit-content; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.evals-why ul { display: grid; gap: 12px; padding: 10px 0 6px; }
+.evals-why dl { display: grid; gap: 6px; margin-top: 4px; }
+.evals-why dt { font-weight: 600; }
+.evals-why dd { color: var(--quiet); overflow-wrap: anywhere; max-width: 90ch; }
+
+.evals-tries { white-space: nowrap; }
+.evals-marks { display: inline-flex; gap: 4px; margin-right: 8px; vertical-align: middle; }
+.evals-mark { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; }
+.evals-mark svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
+a.evals-mark:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.evals-mark.missing { border: 1px dashed var(--line); color: var(--quiet); }
+/* A failed try has an outline too, so it stands out without its colour. */
+.evals-mark.bad { border: 2px solid currentColor; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* On a narrow screen each case reads top to bottom. */
+@media (max-width: 760px) {
+  .evals table, .evals tbody { display: block; }
+  .evals thead { display: none; }
+  .evals table { border-top: 1px solid var(--line); }
+  .evals tbody { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .evals tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+  .evals td, .evals tbody th { display: block; padding: 0; border: 0; }
+  /* The change sits beside the situation, at the top of its case. */
+  .evals .evals-situation { order: -2; flex: 1; width: auto; font-size: 12px; color: var(--quiet); }
+  .evals .evals-change { order: -1; width: auto; }
+  .evals tbody th { width: 100%; }
+  .evals-tries::before { content: attr(data-side) ' '; margin-right: 6px; font-size: 12px; color: var(--quiet); }
+  .evals-why td { width: 100%; padding-top: 6px; }
+}
