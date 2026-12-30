@@ -33,6 +33,8 @@ describe('a name that the code puts together is never offered as unused', () => 
     ['a value from a server', `${use}export const A = ({ item }) => useFlag(item.flag)`, 'src/A.jsx:2'],
     ['a name that is changed on the way', `${use}export const A = () => useFlag(['EXPORT', 'CSV'].join('-').toLowerCase())`, 'src/A.jsx:2'],
     ['a function that is handed on', `${use}export const A = ({ names }) => names.map(useFlag)`, 'src/A.jsx:2'],
+    ['a function that is called in a roundabout way', `${use}export const A = ({ names }) => useFlag.apply(null, names)`, 'src/A.jsx:2'],
+    ['a component that nothing in the code seems to use', `${use}export const Gate = ({ flag, children }) => (useFlag(flag) ? children : null)`, 'src/A.jsx:2'],
     ['a class component', `${use}export class Gate extends Component { render() { return isOn(this.props.flag) } }\nconst isOn = useFlag`, 'src/A.jsx:2'],
   ])('with %s, nothing is offered, and the reason says where', async (_, code, place) => {
     const list = await flagsIn({ 'src/A.jsx': code })

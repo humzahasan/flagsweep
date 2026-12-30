@@ -14,8 +14,9 @@ export type Read = Source & { node: ts.Node; names: Name[] }
 /**
  * Something that asks for the flag it is given: a flag function from the config, or a hook or component
  * that passes its own argument on to one. fn is null for the config's own functions, which match by name.
+ * from is where it passes the argument on.
  */
-type Reader = { name: string; index: number; prop: string | null; fn: ts.Node | null }
+type Reader = { name: string; index: number; prop: string | null; fn: ts.Node | null; from: ts.Node | null }
 
 /** Calls that give back the function they got, such as memo(Gate). */
 const wrappers = new Set(['memo', 'forwardRef', 'useCallback', 'observer'])
@@ -215,11 +216,11 @@ export function openNames(checker: ts.TypeChecker, files: ts.SourceFile[], flagF
 
   // Every read
 
-  const readers: Reader[] = flagFunctions.map((name) => ({ name, index: 0, prop: null, fn: null }))
+  const readers: Reader[] = flagFunctions.map((name) => ({ name, index: 0, prop: null, fn: null, from: null }))
   const reads: Read[] = []
 
   /** The hook or component that gets this value from its caller, when the value is passed on untouched. */
-  function passedOn(node: ts.Expression): { reader: Reader | null; fallback: Expression } | null {
+  function passedOn(node: ts.Expression, from: ts.Node): { reader: Reader | null; fallback: Expression } | null {
     const bare = unwrap(node)
     const id = ts.isIdentifier(bare) ? bare : ts.isPropertyAccessExpression(bare) && ts.isIdentifier(bare.expression) ? bare.expression : null
     const found = id && declaration(id)
@@ -239,7 +240,7 @@ export function openNames(checker: ts.TypeChecker, files: ts.SourceFile[], flagF
     fallback ??= parameter.initializer && !prop ? parameter.initializer : undefined
     const fn = parameter.parent
     const name = nameOfFunction(fn)
-    return { reader: name ? { name, prop, index: (fn.parameters as ts.NodeArray<ts.ParameterDeclaration>).indexOf(parameter), fn } : null, fallback }
+    return { reader: name ? { name, prop, index: (fn.parameters as ts.NodeArray<ts.ParameterDeclaration>).indexOf(parameter), fn, from } : null, fallback }
   }
 
   function nameOfFunction(fn: ts.Node): string | null {
@@ -252,7 +253,7 @@ export function openNames(checker: ts.TypeChecker, files: ts.SourceFile[], flagF
   }
 
   function read(node: ts.Node, value: ts.Expression): void {
-    const passed = passedOn(value)
+    const passed = passedOn(value, node)
     if (!passed?.reader) {
       const source: Source = { strings: [], picked: false }
       const names = namesOf(value, 0, source)
@@ -291,7 +292,7 @@ export function openNames(checker: ts.TypeChecker, files: ts.SourceFile[], flagF
     if (ts.isImportSpecifier(parent) || ts.isExportSpecifier(parent) || ts.isImportClause(parent) || ts.isNamespaceImport(parent) || ts.isExportAssignment(parent) || ts.isShorthandPropertyAssignment(parent)) return true
     if (ts.isJsxClosingElement(parent) || ts.isTypeNode(parent) || ts.isTypeQueryNode(parent)) return true
     if ('name' in parent && parent.name === id && !ts.isPropertyAccessExpression(parent)) return true
-    if (ts.isPropertyAccessExpression(parent)) return parent.expression === id || onlyValue(parent)
+    if (ts.isPropertyAccessExpression(parent)) return parent.expression === id ? !['call', 'apply', 'bind'].includes(parent.name.text) : onlyValue(parent)
     return onlyValue(id)
   }
   function onlyValue(node: ts.Expression): boolean {
@@ -305,15 +306,18 @@ export function openNames(checker: ts.TypeChecker, files: ts.SourceFile[], flagF
   // The list grows while it runs, because a read can turn out to be a new hook or component.
   for (const reader of readers) {
     const matches = nameTest(reader)
+    let used = false
     for (const file of files) {
       const visit = (node: ts.Node) => {
         if (ts.isIdentifier(node) && matches(node)) {
           const callee = ts.isPropertyAccessExpression(node.parent) && node.parent.name === node ? node.parent : node
           const { parent } = callee
+          const uses = !onlyNames(node)
+          used ||= uses
           if (ts.isCallExpression(parent) && parent.expression === callee) readCall(parent, reader)
           else if ((ts.isJsxOpeningElement(parent) || ts.isJsxSelfClosingElement(parent)) && parent.tagName === callee) {
             if (reader.prop) readElement(parent, reader)
-          } else if (!onlyNames(node)) unknown(node)
+          } else if (uses) unknown(node)
         }
         ts.forEachChild(node, visit)
       }
@@ -321,6 +325,8 @@ export function openNames(checker: ts.TypeChecker, files: ts.SourceFile[], flagF
     }
     // lazy(() => import('./Gate')) gives the component a name that can't be followed.
     if (reader.fn) for (const { node, stem: name } of lazyImports) if (name === stem(reader.fn.getSourceFile().fileName)) unknown(node)
+    // Something uses it in a way that can't be seen here, or it is dead code.
+    if (!used && reader.from) unknown(reader.from)
   }
 
   return { reads, resolve: (node: ts.Expression) => namesOf(node) }
