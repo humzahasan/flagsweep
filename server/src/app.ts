@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { Config } from './config.ts'
+import { listFlags } from './flags/index.ts'
 import type { ModelClient } from './models/client.ts'
 import type { Store } from './store.ts'
 import type { LiveMessage, Settings } from './types.ts'
@@ -48,6 +49,8 @@ export function createApp(deps: Deps): FastifyInstance {
     baseBranch: config.baseBranch,
     canOpenPullRequests: Boolean(deps.githubToken),
   }))
+
+  app.get('/api/flags', () => listFlags(config, deps.now?.() ?? new Date()))
 
   // One stream for the whole console. The browser sends the last id it saw when it reconnects.
   app.get<{ Querystring: { after?: string } }>('/api/live', (request, reply) => {

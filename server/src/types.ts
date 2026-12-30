@@ -15,14 +15,15 @@ export type FlagRecord = {
 export type AgeSource = 'file' | 'git' | 'estimated' | 'none'
 export type Age = { days: number | null; source: AgeSource }
 
-export type Site = { file: string; line: number; text: string }
-
 /**
- * direct:  a flag function is called with the name written out
- * dynamic: the name is built or looked up at runtime, or only appears as text
- * none:    the code never mentions it
+ * call:    a flag function is called with the name written out
+ * pattern: the name fits a template string, or is written somewhere that a runtime lookup could find it
+ * text:    the name is only words here, such as a comment or a CSS class
  */
-export type Usage = { kind: 'direct' | 'dynamic' | 'none'; sites: Site[] }
+export type Site = { file: string; line: number; text: string; how: 'call' | 'pattern' | 'text' }
+
+/** The strongest kind among the sites, from dynamic (any pattern) through direct (any call) to text and none. */
+export type Usage = { kind: 'direct' | 'dynamic' | 'text' | 'none'; sites: Site[] }
 
 /** What the sorting decided, before any model call. */
 export type Group = 'run' | 'stay' | 'unused' | 'person'

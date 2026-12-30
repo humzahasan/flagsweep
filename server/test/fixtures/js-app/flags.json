@@ -1,0 +1,17 @@
+{
+  "flags": [
+    { "key": "kill-payments", "rollout": 100, "updatedAt": "2025-01-01", "permanent": true },
+    { "key": "new-table", "rollout": 100, "updatedAt": "2026-06-04" },
+    { "key": "old-banner", "rollout": 0, "createdAt": "2026-06-04" },
+    { "key": "beta-search", "rollout": 30, "updatedAt": "2025-01-01" },
+    { "key": "fresh-chart", "rollout": 100, "updatedAt": "2026-12-26" },
+    { "key": "no-date", "rollout": 100 },
+    { "key": "export-csv", "rollout": 100, "updatedAt": "2025-01-01" },
+    { "key": "sticky-header", "rollout": 100, "updatedAt": "2025-01-01" },
+    { "key": "compact-rows", "rollout": 100, "updatedAt": "2025-01-01" },
+    { "key": "legacy-help", "rollout": 100, "updatedAt": "2026-12-26" },
+    { "key": "gone-sidebar", "rollout": 100, "updatedAt": "2025-01-01" },
+    { "key": "gone-yesterday", "rollout": 100, "updatedAt": "2026-12-29" },
+    { "key": "dark-mode", "rollout": 100, "updatedAt": "2025-01-01" }
+  ]
+}
