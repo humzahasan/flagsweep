@@ -116,31 +116,37 @@ const order: Change[] = ['worse', 'better', 'same', 'none']
 const triesOf = (version: EvalVersion | undefined, id: string) => version?.tries.filter((t) => t.caseId === id) ?? []
 const passed = (tries: EvalTry[]) => tries.filter((t) => t.passed).length
 
-/** Shares, so a version with fewer finished tries is still compared fairly. */
+/** The tries that both versions ran. Evals can stop early, and counting the rest would show a change that isn't one. */
+function shared(before: EvalTry[], after: EvalTry[]): { before: EvalTry[]; after: EvalTry[] } {
+  const inBoth = (one: EvalTry[], other: EvalTry[]) => one.filter((t) => other.some((o) => o.caseId === t.caseId && o.tryNumber === t.tryNumber))
+  return { before: inBoth(before, after), after: inBoth(after, before) }
+}
+
 function changeOf(before: EvalTry[], after: EvalTry[]): Change {
-  if (!before.length || !after.length) return 'none'
-  const difference = passed(after) * before.length - passed(before) * after.length
+  const both = shared(before, after)
+  if (!both.after.length) return 'none'
+  const difference = passed(both.after) - passed(both.before)
   return difference < 0 ? 'worse' : difference > 0 ? 'better' : 'same'
 }
 
 function summary(before: EvalVersion | undefined, after: EvalVersion, all: Change[]): string {
   const ran = after.tries.length
   if (!ran) return 'No try of this version has finished yet.'
-  const now = passed(after.tries)
-  const head = `${now} of ${ran} ${ran === 1 ? 'try' : 'tries'} passed`
-  if (!before?.tries.length) return `${head}.`
-  const then = passed(before.tries)
-  const against = before.tries.length !== ran ? `, against ${then} of ${before.tries.length} before`
-    : now > then ? `, up from ${then}`
-    : now < then ? `, down from ${then}`
-    : ', the same as before'
+  const count = (n: number) => `${n} ${n === 1 ? 'try' : 'tries'}`
+  const both = shared(before?.tries ?? [], after.tries)
+  const compared = both.after.length
+  if (!compared) return `${passed(after.tries)} of ${count(ran)} passed.`
+  const now = passed(both.after)
+  const then = passed(both.before)
+  const against = now > then ? `up from ${then}` : now < then ? `down from ${then}` : 'the same as before'
+  const head = compared === ran && compared === before!.tries.length ? `${now} of ${count(ran)} passed` : `Of the ${count(compared)} that both versions ran, ${now} passed`
   const worse = all.filter((c) => c === 'worse').length
   const better = all.filter((c) => c === 'better').length
   const moved = worse && better ? `${cases(worse)} got worse and ${cases(better).toLowerCase()} got better.`
     : worse ? `${cases(worse)} got worse.`
     : better ? `No case got worse, and ${cases(better).toLowerCase()} got better.`
     : 'No case got worse.'
-  return `${head}${against}. ${moved}`
+  return `${head}, ${against}. ${moved}`
 }
 
 type ComparisonProps = {
