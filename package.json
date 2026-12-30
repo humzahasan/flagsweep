@@ -2,7 +2,7 @@
   "name": "flagsweep",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": { "node": ">=22.18" },
   "workspaces": ["server", "console", "sample-app"],
   "scripts": {
     "dev": "concurrently -k -n server,console \"npm run dev -w server\" \"npm run dev -w console\"",

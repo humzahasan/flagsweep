@@ -1,4 +1,5 @@
-import type { Run, Settings } from './api.ts'
+import { useState } from 'react'
+import { api, type Run, type Settings } from './api.ts'
 import { Diff } from './Diff.tsx'
 import { Outcome, Review } from './Review.tsx'
 import { useRun } from './runs.ts'
@@ -27,8 +28,10 @@ export function RunsPage({ id, runs, error, reload, settings }: Props) {
         ) : (
           groups.map(({ title, states }) => {
             const mine = runs.filter((r) => states.includes(r.state))
-            // What is working now comes first, then the queue in the order it will start.
-            if (title === 'Working') mine.reverse().sort((a, b) => Number(b.state === 'running') - Number(a.state === 'running'))
+            // Diffs come before hand-overs, and working runs before the queue, which is in the order it will start.
+            const first = title === 'Working' ? 'running' : 'review'
+            if (title === 'Working') mine.reverse()
+            mine.sort((a, b) => Number(b.state === first) - Number(a.state === first))
             return mine.length > 0 && (
               <section key={title}>
                 <h2>{title} <span className="quiet">{mine.length}</span></h2>
@@ -90,6 +93,7 @@ function Detail({ id, settings }: { id: string; settings: Settings | null }) {
         <section className="decision">
           <h2>{run.stopped ? 'Stopped, and handed over to you' : decisionLabel[run.decision]}</h2>
           <p>{run.reason}</p>
+          {run.stopped && run.kind === 'agent' && <RunAgain flag={run.flag} disabled={!settings?.model} />}
         </section>
       )}
       <Outcome run={run} />
@@ -101,6 +105,18 @@ function Detail({ id, settings }: { id: string; settings: Settings | null }) {
       </details>
       {run.state === 'review' && run.kind !== 'eval' && <Review run={run} settings={settings} onDone={reload} />}
     </article>
+  )
+}
+
+function RunAgain({ flag, disabled }: { flag: string; disabled: boolean }) {
+  const [error, setError] = useState<string | null>(null)
+  const start = () =>
+    api<Run>('/runs', { flag }).then((run) => { location.hash = `#/runs/${run.id}` }, (e: Error) => setError(e.message))
+  return (
+    <>
+      {error && <Notice tone="bad" title="The run didn’t start">{error}</Notice>}
+      <button disabled={disabled} onClick={() => void start()}>Run again</button>
+    </>
   )
 }
 

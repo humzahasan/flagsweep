@@ -19,6 +19,7 @@
 .facts dt { font-size: 13px; color: var(--quiet); }
 .decision { padding: 14px 0; border-top: 1px solid var(--line); }
 .decision p { margin-top: 4px; max-width: 68ch; }
+.decision button { margin-top: 12px; }
 .check { margin: 0 0 14px; font-size: 14px; }
 .check .tag { margin-left: 0; }
 
