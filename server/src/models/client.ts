@@ -57,4 +57,11 @@ export function costOf(price: Price, reply: Pick<Reply, 'tokensIn' | 'tokensOut'
 /** A provider failure with a message that is safe to show and store. It never holds a key. */
 export class ModelError extends Error {
   override name = 'ModelError'
+  /** How long the provider wants us to wait, when trying again can help. */
+  readonly waitMs: number | null
+
+  constructor(message: string, waitMs: number | null = null) {
+    super(message)
+    this.waitMs = waitMs
+  }
 }

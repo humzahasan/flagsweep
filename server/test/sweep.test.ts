@@ -2,6 +2,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import type { FastifyInstance } from 'fastify'
 import { describe, expect, test } from 'vitest'
 import { ModelError, type ModelClient } from '../src/models/client.ts'
+import { patient } from '../src/models/patient.ts'
 import { scriptedModel } from '../src/models/scripted.ts'
 import type { FlagsView, Run, SweepStatus } from '../src/types.ts'
 import { finish, get, git, post, settled, start, sweepEnded as ended } from './helpers.ts'
@@ -163,6 +164,17 @@ test('a provider that hangs pauses the sweep too', async () => {
     config: { limits: { steps: 15, minutes: 10, runCost: 0.5, sweepCost: 5, atOnce: 1 } },
   })
   expect(await sweepNow(app)).toMatchObject({ state: 'paused', note: "The model didn't answer within 20 milliseconds.", counts: { handed: 1, queued: 3 } })
+})
+
+test('a sweep waits when the provider says to slow down, and then goes on', async () => {
+  let calls = 0
+  const model = quick()
+  // Every second call comes too fast.
+  const busy: ModelClient = { ...model, next: (request) => (++calls % 2 ? Promise.reject(new ModelError('Too fast.', 20)) : model.next(request)) }
+  expect(await sweepNow(start({ model: patient(busy) }).app)).toMatchObject({ state: 'done', counts: { left: 4 } })
+
+  const closed: ModelClient = { ...model, next: () => Promise.reject(new ModelError('Too fast.', 200_000)) }
+  expect(await sweepNow(start({ model: patient(closed) }).app)).toMatchObject({ state: 'paused', note: 'Too fast.' })
 })
 
 test('a sweep with nothing to do, or without a model, says so', async () => {

@@ -299,6 +299,17 @@ describe.each([gemini, openai, anthropic])('$name adapter', (provider) => {
     expect(fake.requests).toHaveLength(2)
   })
 
+  test.each([
+    ['soon', '18.5', 18_500, /limiting how fast/],
+    ['much later', '45723', null, /has used up its calls to \S+-test for now\. Start the run again in 13 hours, or choose another model\./],
+  ])('knows how long to wait when the provider says to come back %s', async (_, seconds, waitMs, message) => {
+    const answer = provider.error(429, `Too many calls. Please retry in ${seconds}s.`)
+    // Google has no header for it, and the others don't say it in the text.
+    fake.answer({ ...answer, headers: { ...answer.headers, 'retry-after': seconds } })
+    const error = await next().then(() => null, (e: ModelError) => e)
+    expect(error).toMatchObject({ waitMs, message: expect.stringMatching(message) })
+  })
+
   test('explains a server that cannot be reached', async () => {
     const gone = await fakeServer()
     await gone.close()
@@ -358,6 +369,11 @@ describe('differences between providers', () => {
   })
 
   const needsNone = openai.error(400, "Function tools with reasoning_effort are not supported for gpt-test. Set reasoning_effort to 'none'.")
+
+  test('OpenAI format: reads the errors of Google’s server, which come in a list', async () => {
+    fake.answer({ status: 429, headers: { 'retry-after-ms': '1' }, body: [{ error: { code: 429, message: 'You exceeded your current quota. Please retry in 12h42m3.27s.', status: 'RESOURCE_EXHAUSTED' } }] })
+    await expect(openai.make(fake.url).next({ system: '', messages: [ask], tools, signal: new AbortController().signal })).rejects.toThrow(/used up its calls to gpt-test for now\. Start the run again in 13 hours/)
+  })
 
   test('OpenAI: turns reasoning off for a model that cannot use tools with it', async () => {
     const model = openai.make(fake.url)

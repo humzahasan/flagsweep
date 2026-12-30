@@ -72,15 +72,15 @@ Edit `flagsweep.config.json`:
 | `fields` | What your file calls the `name`, `rollout`, `addedAt`, `changedAt` and `permanent` of a flag |
 | `staleDays` | How old a flag must be. 90 by default |
 | `baseBranch` | The branch that pull requests go to |
-| `limits` | Steps, `minutes` and dollars for one run, dollars for one sweep, and runs at once |
+| `limits` | `steps`, `minutes` and dollars (`runCost`) for one run, dollars for one sweep (`sweepCost`), and runs `atOnce` |
 
 If your file has no date for the last change, FlagSweep reads it from git history. If git can't tell either, it counts from the date the flag was added, and marks that age as estimated.
 
 ## Sweeps
 
-**Start sweep** starts a run for every flag that needs one, three at a time. Before each run it checks that the run fits under the cost limit, $5 by default. When there is no room it pauses, keeps its queue, and waits for you to continue. Flags that clearly stay are set aside without a model call.
+**Start sweep** starts a run for every flag that needs one, three at a time. Before each run it checks that the run fits under the cost limit, $5 by default. When there is no room it pauses, keeps its queue, and waits for you to continue. Flags that clearly stay are set aside without a model call. A flag that the agent already decided on isn't swept again until there is a new commit, and one whose diff you approved or rejected isn't swept again at all. You can still start a run for it by hand.
 
-Entries that the code never mentions come out as one diff, also without a model call. Kill switches, entries under 90 days old and entries without a date are left out of it.
+Entries that the code never mentions come out as one diff, also without a model call. It includes entries that are on for only some users, since no code asks for them, and says how many. Kill switches, entries under 90 days old and entries without a date are left out. So is every name that the code might put together while it runs: the flag list says which line is the reason.
 
 ## Evals
 
@@ -110,7 +110,8 @@ The tests use a scripted model, so they need no key and cost nothing. The browse
 
 - The server can only protect a kill switch that the flag file marks as permanent. One that is only marked in a comment depends on the model noticing it, and then on you.
 - JavaScript has no types, so its code check is lighter. The review screen says so on every JavaScript diff.
+- FlagSweep follows a flag's name through constants, enums, renamed functions, and your own hooks and components. It can't follow a name that comes from a server, so with one of those in the code it offers no unused entries for removal.
 - FlagSweep sees one repo. If another app reads the same flag file, an entry can look unused when it isn't.
 - Every pull request from a sweep edits the flag file, so merging one can cause a conflict in the next.
-- A run can pass its own cost limit by one model call, because the price of a call is only known afterwards.
+- A run can pass its cost limit by one model call, because the price of a call is only known afterwards. A sweep can pass its limit by one call for each run that is working.
 - The console has no sign-in. The server only answers on your own machine.

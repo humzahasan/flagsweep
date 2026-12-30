@@ -3,6 +3,7 @@ import { anthropicModel } from './anthropic.ts'
 import type { ModelClient } from './client.ts'
 import { geminiModel } from './gemini.ts'
 import { openaiModel } from './openai.ts'
+import { patient } from './patient.ts'
 
 const providers = {
   gemini: { make: geminiModel, keyName: 'GEMINI_API_KEY', prices: 'https://ai.google.dev/gemini-api/docs/pricing' },
@@ -37,5 +38,5 @@ export function createModel(config: Config, env: NodeJS.ProcessEnv): { model: Mo
       `There is no price for ${id}, so the cost limit can't work. Add it to flagsweep.config.json, in dollars for one million tokens: "prices": { "${id}": { "input": INPUT_PRICE, "output": OUTPUT_PRICE } }. Look up the two numbers at ${where}. Then restart the server.`,
     )
   }
-  return { model: provider.make({ model, apiKey, price, baseUrl }), problem: null }
+  return { model: patient(provider.make({ model, apiKey, price, baseUrl })), problem: null }
 }

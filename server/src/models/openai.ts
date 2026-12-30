@@ -43,8 +43,16 @@ function toReply(completion: OpenAI.Chat.ChatCompletion): Reply {
   }
 }
 
+/** Google's server for this format puts an error in a list, where the SDK doesn't look for it. */
+const plainErrors: typeof fetch = async (...request) => {
+  const response = await fetch(...request)
+  if (response.ok) return response
+  const text = await response.text()
+  return new Response(text.replace(/^\s*\[([\s\S]*)\]\s*$/, '$1'), response)
+}
+
 export function openaiModel({ model, apiKey, price, baseUrl }: AdapterOptions): ModelClient {
-  const client = new OpenAI({ apiKey, baseURL: baseUrl })
+  const client = new OpenAI({ apiKey, baseURL: baseUrl, fetch: plainErrors })
   // Another server is named by its address, so the person knows which one failed.
   const provider = baseUrl ? new URL(baseUrl).host : 'OpenAI'
   // Some OpenAI models refuse tools here unless reasoning is off. We learn that from the first refusal.
@@ -84,6 +92,7 @@ export function openaiModel({ model, apiKey, price, baseUrl }: AdapterOptions): 
           keyName: 'OPENAI_API_KEY',
           status: api?.status,
           detail: `${api?.code} ${(error as Error).message}`,
+          retryAfter: api?.headers?.get('retry-after'),
           unreachable: error instanceof OpenAI.APIConnectionError,
         })
       }

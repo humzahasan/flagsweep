@@ -82,6 +82,7 @@ export function anthropicModel({ model, apiKey, price, baseUrl }: AdapterOptions
           keyName: 'ANTHROPIC_API_KEY',
           status: api?.status ?? streamStatus[api?.type ?? ''],
           detail: `${api?.type} ${(error as Error).message}`,
+          retryAfter: api?.headers?.get('retry-after'),
           unreachable: error instanceof Anthropic.APIConnectionError,
         })
       }
