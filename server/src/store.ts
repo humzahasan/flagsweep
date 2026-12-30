@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
-import type { LiveMessage, Run, RunEvent, RunState, Sweep, SweepState } from './types.ts'
+import type { EvalTry, LiveMessage, Run, RunEvent, RunState, Sweep, SweepState } from './types.ts'
 
 const schema = `
 CREATE TABLE IF NOT EXISTS sweeps (
@@ -274,6 +274,33 @@ export class Store {
       .prepare('UPDATE sweeps SET state = ?, note = ?, cost_limit = coalesce(?, cost_limit) WHERE id = ?')
       .run(change.state, change.note, change.costLimit ?? null, id)
     return this.sweep(id)!
+  }
+
+  // Evals
+
+  /** Every saved try, with the version it scored. */
+  evalTries(): (EvalTry & { agentVersion: string })[] {
+    const rows = this.db
+      .prepare(
+        `SELECT t.agent_version, t.case_id, t.attempt, t.run_id, t.passed, t.checks, runs.cost
+         FROM eval_tries t JOIN runs ON runs.id = t.run_id ORDER BY t.attempt`,
+      )
+      .all() as Row[]
+    return rows.map((r) => ({
+      agentVersion: r.agent_version as string,
+      caseId: r.case_id as string,
+      attempt: r.attempt as number,
+      runId: r.run_id as string,
+      passed: r.passed === 1,
+      checks: parse<EvalTry['checks']>(r.checks)!,
+      cost: r.cost as number,
+    }))
+  }
+
+  saveEvalTry(agentVersion: string, result: Omit<EvalTry, 'cost'>): void {
+    this.db
+      .prepare('INSERT INTO eval_tries (run_id, agent_version, case_id, attempt, passed, checks) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(result.runId, agentVersion, result.caseId, result.attempt, result.passed ? 1 : 0, json(result.checks))
   }
 
   close() {

@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { Timeouts } from './agent/loop.ts'
 import type { Config } from './config.ts'
+import { Evals } from './evals/runner.ts'
 import { listFlags } from './flags/index.ts'
 import type { ModelClient } from './models/client.ts'
 import { Reviewer } from './review/review.ts'
@@ -36,6 +37,7 @@ export function createApp(deps: Deps): FastifyInstance {
   const app = Fastify()
   const runner = new Runner(deps)
   const reviewer = new Reviewer(deps)
+  const evals = new Evals(deps)
 
   // The server can push code, so other websites open in the same browser must not be able to use it.
   app.addHook('onRequest', async (request) => {
@@ -99,6 +101,13 @@ export function createApp(deps: Deps): FastifyInstance {
 
   app.post<{ Params: { id: string }; Body: { reason?: string } | null }>('/api/runs/:id/reject', async (request): Promise<Run> =>
     reviewer.reject(request.params.id, String(request.body?.reason ?? '')))
+
+  app.get('/api/evals', async () => evals.report())
+  app.post('/api/evals', async (_request, reply) => {
+    evals.start()
+    reply.status(202)
+    return evals.report()
+  })
 
   // One stream for the whole console. The browser sends the last id it saw when it reconnects.
   app.get<{ Querystring: { after?: string } }>('/api/live', (request, reply) => {

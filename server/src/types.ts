@@ -179,8 +179,17 @@ export type EvalVersion = {
   createdAt: string
   tries: EvalTry[]
   cost: number
-  /** False while tries are still running. */
+  /** True once every case has all three of its tries. */
   complete: boolean
 }
 
-export type EvalReport = { cases: EvalCaseInfo[]; versions: EvalVersion[]; running: boolean }
+export type EvalReport = {
+  cases: EvalCaseInfo[]
+  /** Newest first. */
+  versions: EvalVersion[]
+  running: boolean
+  /** What starting the evals would do now. null without a model. */
+  next: { agentVersion: string; model: string; runs: number; spent: number; costLimit: number } | null
+  /** Why tries are still missing: the cost limit, the model provider or the server. */
+  stopped: { by: 'cost' | 'provider' | 'server'; reason: string } | null
+}
