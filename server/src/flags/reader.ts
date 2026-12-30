@@ -73,19 +73,19 @@ function jsonEntries(text: string, fields: FieldMap): Entry[] {
     const at = errors[0]
     throw new UserError(`The flag file is not valid JSON${at ? ` (${printParseErrorCode(at.error)} on line ${lineOf(text, at.offset + skip)})` : ''}. Fix it and try again.`)
   }
-  const properties = root.type === 'object' ? root.children!.map((p) => ({ node: p, key: p.children![0].value as string, value: p.children![1] })) : []
+  const properties = root.type === 'object' ? root.children!.map((p) => ({ node: p, key: p.children![0]!.value as string, value: p.children![1]! })) : []
   const lists = properties.filter((p) => p.value.type === 'array' && p.value.children!.every((c) => c.type === 'object'))
   const keyed = properties.filter((p) => !p.key.startsWith('$'))
 
   let found: { node: Node; value: Node; key?: string }[]
   if (root.type === 'array') found = root.children!.map((node) => ({ node, value: node }))
-  else if (lists.length === 1) found = lists[0].value.children!.map((node) => ({ node, value: node }))
+  else if (lists.length === 1) found = lists[0]!.value.children!.map((node) => ({ node, value: node }))
   else if (root.type === 'object' && keyed.every((p) => p.value.type === 'object')) found = keyed
   else throw new UserError('The flag file needs to be a list of flags, an object with one list, or an object keyed by flag name.')
 
   return found.map(({ node, value, key }) => {
     if (value.type !== 'object') throw new UserError(`Line ${lineOf(text, value.offset + skip)} of the flag file is not a flag entry. Each entry needs to be an object.`)
-    const own = new Map(value.children!.map((p) => [p.children![0].value as string, plainValue(p.children![1])]))
+    const own = new Map(value.children!.map((p) => [p.children![0]!.value as string, plainValue(p.children![1]!)]))
     const values: Entry['values'] = {}
     for (const [field, label] of Object.entries(fields)) values[field as keyof FieldMap] = own.get(label)
     values.name ??= key
@@ -111,7 +111,7 @@ function removeJson(text: string, names: string[], fields: FieldMap): string {
   // Without a trailing comma, cutting the last entry leaves the one before it with a comma too many.
   const lastKept = gone.lastIndexOf(false)
   if (lastKept >= 0 && gone.at(-1) && commaAfter(text, entries.at(-1)!.end) === null) {
-    const comma = commaAfter(text, entries[lastKept].end)!
+    const comma = commaAfter(text, entries[lastKept]!.end)!
     const gap = /^[ \t]*/.exec(text.slice(comma + 1))![0].length
     cuts.push([comma, cuts.some(([start]) => start === comma + 1 + gap) ? comma + 1 + gap : comma + 1])
   }

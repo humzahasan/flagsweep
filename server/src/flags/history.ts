@@ -19,12 +19,12 @@ export async function gitDates(config: Config, reader: FlagReader, records: Flag
   if (!versions.length) return dates
   for (const { name, rollout } of records) {
     // Not committed yet, so it changed just now. Calling it old could get a new change removed.
-    if (versions[0].rollouts.get(name) !== rollout) {
+    if (versions[0]!.rollouts.get(name) !== rollout) {
       dates.set(name, now)
       continue
     }
     const before = versions.findIndex((v) => v.rollouts.get(name) !== rollout)
-    if (before > 0) dates.set(name, versions[before - 1].date)
+    if (before > 0) dates.set(name, versions[before - 1]!.date)
   }
   return dates
 }
@@ -44,7 +44,7 @@ async function history(config: Config, reader: FlagReader): Promise<Version[]> {
 
   const versions: Version[] = []
   for (const [i, [, seconds]] of commits.entries()) {
-    const text = texts[i]
+    const text = texts[i]!
     if (text === null) break // deleted here, so anything older is a different file
     try {
       const rollouts = new Map(reader.read(text, config.fields).map((r) => [r.name, r.rollout]))

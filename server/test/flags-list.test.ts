@@ -116,7 +116,7 @@ test('a TypeScript app with an XML flag file, mapped fields and two flag functio
     ['styled-only', 'text', 'run'],
     ['plain-unused', 'none', 'unused'],
   ])
-  expect(flags.flag('mapped-name').usage.sites.map((s) => [s.line, s.how])).toEqual([[9, 'call'], [11, 'pattern'], [8, 'text']])
+  expect(flags.flag('mapped-name').usage.sites.map((s) => [s.line, s.how])).toEqual([[11, 'pattern'], [9, 'call'], [8, 'text']])
 })
 
 test('symlinks that leave the target are not read', async () => {

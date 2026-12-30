@@ -83,7 +83,7 @@ export function scanCode(config: Config): { language: Language; asked: string[];
       if (ts.isCallExpression(node) && node.arguments.length) {
         const callee = ts.isPropertyAccessExpression(node.expression) ? node.expression.name : node.expression
         if (ts.isIdentifier(callee) && config.flagFunctions.includes(callee.text)) {
-          const argument = unwrap(node.arguments[0])
+          const argument = unwrap(node.arguments[0]!)
           if (ts.isStringLiteralLike(argument)) {
             add(calls, argument.text, place(node))
             visit(node.expression)
@@ -114,7 +114,7 @@ export function scanCode(config: Config): { language: Language; asked: string[];
       const addSites = (how: Site['how'], places: Place[]) => {
         for (const { file, at } of places.sort((a, b) => a.file.path.localeCompare(b.file.path) || a.at - b.at)) {
           const key = `${file.path}:${at}`
-          if (!sites.has(key)) sites.set(key, { file: file.path, line: at + 1, text: file.lines[at].trim().slice(0, 200), how })
+          if (!sites.has(key)) sites.set(key, { file: file.path, line: at + 1, text: file.lines[at]!.trim().slice(0, 200), how })
         }
       }
       const built = [...patterns.filter((p) => p.pattern.test(name)), ...(lookedUp ? (strings.get(name) ?? []) : [])]
@@ -124,8 +124,9 @@ export function scanCode(config: Config): { language: Language; asked: string[];
       addSites('text', mentions(name))
       const all = [...sites.values()]
       const kind = built.length ? 'dynamic' : called.length ? 'direct' : all.length ? 'text' : 'none'
-      // Calls first, so the first site shown is where the flag is really read.
-      return { kind, sites: [...all.filter((s) => s.how === 'call'), ...all.filter((s) => s.how === 'pattern'), ...all.filter((s) => s.how === 'text')] }
+      // Strongest first, so the first site shown is the one that explains the kind.
+      const rank = ['pattern', 'call', 'text']
+      return { kind, sites: all.sort((a, b) => rank.indexOf(a.how) - rank.indexOf(b.how)) }
     },
   }
 }

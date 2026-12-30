@@ -1,0 +1,40 @@
+.flag-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.flags-loading, .flags-summary { margin: 20px 0 12px; }
+.flags-summary { max-width: 70ch; }
+.flags-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.flags-tools input { flex: 0 1 280px; }
+.flags-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.flags-filters button { font-weight: 500; }
+.flags-filters button span { margin-left: 4px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.flags-filters button[aria-pressed='true'], .flags-filters button[aria-pressed='true']:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.flags-filters button[aria-pressed='true'] span { color: inherit; }
+.flags .notice button:not(.link) { margin-top: 8px; }
+
+.flags table { table-layout: fixed; font-size: 14px; }
+/* Stays under the top bar, so the columns keep their names far down a long list. */
+.flags th { position: sticky; top: 52px; background: var(--paper); box-shadow: 0 1px 0 var(--line); }
+.flags th:nth-child(1) { width: 22%; }
+.flags th:nth-child(2) { width: 13%; }
+.flags th:nth-child(3) { width: 10%; }
+.flags th:nth-child(5) { width: 29%; }
+.flags td { overflow-wrap: anywhere; }
+.flag-name > code { display: block; font-weight: 600; }
+.flag-group { display: block; font-size: 12px; color: var(--quiet); }
+.flag-group.needs-person { color: var(--ask); font-weight: 600; }
+.flag-age .tag { margin: 0; display: table; }
+.flag-sites li { margin-bottom: 8px; }
+.flag-line { display: block; padding: 2px 6px; background: var(--raised); border-radius: 4px; white-space: pre-wrap; }
+
+/* On a narrow screen each flag reads top to bottom, with no columns to scroll to. */
+@media (max-width: 760px) {
+  .flags table, .flags tbody { display: block; }
+  .flags thead { display: none; }
+  .flags tbody { border-top: 1px solid var(--line); }
+  .flags tr { display: flex; flex-wrap: wrap; column-gap: 8px; row-gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .flags td { display: block; padding: 0; border: 0; }
+  .flag-name, .flag-reason, .flag-sites, .flag-row-actions { width: 100%; }
+  .flags .flag-name { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+  .flag-rollout::after { content: ' ·'; color: var(--quiet); }
+  .flag-age .tag { display: inline-block; margin-left: 6px; }
+  .flags-tools input { flex: 1 1 100%; }
+}
