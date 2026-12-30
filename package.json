@@ -1,0 +1,19 @@
+{
+  "name": "flagsweep",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "workspaces": ["server", "console", "sample-app"],
+  "scripts": {
+    "dev": "concurrently -k -n server,console \"npm run dev -w server\" \"npm run dev -w console\"",
+    "build": "npm run build -w console",
+    "start": "npm run start -w server",
+    "sample": "npm run dev -w sample-app",
+    "typecheck": "tsc -p server && tsc -p console",
+    "test": "npm test -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0",
+    "typescript": "~6.0.3"
+  }
+}

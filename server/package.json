@@ -1,0 +1,27 @@
+{
+  "name": "@flagsweep/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../.env src/index.ts",
+    "start": "tsx --env-file-if-exists=../.env src/index.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@fastify/static": "^11.0.0",
+    "@google/genai": "^3.12.0",
+    "better-sqlite3": "^13.2.0",
+    "fastify": "^5.12.10",
+    "htmlparser2": "^12.0.0",
+    "jsonc-parser": "^3.3.1",
+    "openai": "^7.82.1",
+    "tsx": "^4.23.18",
+    "typescript": "~6.0.3"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.20.8",
+    "vitest": "^5.1.2"
+  }
+}
