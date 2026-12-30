@@ -16,8 +16,12 @@ export function Sweep({ list, settings, reloadFlags }: Props) {
   useEffect(() => {
     if (!running) return
     const timer = setInterval(() => void reload(), 2000)
-    return () => clearInterval(timer)
-  }, [running, reload])
+    return () => {
+      clearInterval(timer)
+      // It ended or was paused, so other flags may be waiting for a run now.
+      reloadFlags()
+    }
+  }, [running, reload, reloadFlags])
 
   const send = useCallback(async (path: string) => {
     setBusy(true)

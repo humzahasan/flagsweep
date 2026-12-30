@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, posix, resolve } from 'node:path'
 import type { Price } from './models/client.ts'
 import type { Limits } from './types.ts'
 
@@ -37,7 +37,7 @@ const defaults = {
   staleDays: 90,
   baseBranch: 'main',
   model: null,
-  limits: { steps: 15, runCost: 0.5, sweepCost: 5, atOnce: 3 },
+  limits: { steps: 15, minutes: 10, runCost: 0.5, sweepCost: 5, atOnce: 3 },
   prices: {},
 }
 
@@ -53,5 +53,24 @@ export function loadConfig(path: string, env: NodeJS.ProcessEnv = process.env): 
     model: env.FLAGSWEEP_MODEL || file.model || null,
   }
   if (!existsSync(config.target)) throw new Error(`The target folder does not exist: ${config.target}`)
+  config.source = config.source.map((path) => insideTarget('source', path))
+  config.flagFile = insideTarget('flagFile', config.flagFile)
   return config
+}
+
+/** The same path however it was written: "./src/" becomes "src". The whole target is ".". */
+function insideTarget(setting: string, path: string): string {
+  const clean = posix.normalize(path.replaceAll('\\', '/')).replace(/(?<=.)\/$/, '')
+  if (clean.startsWith('..') || posix.isAbsolute(clean)) throw new Error(`"${setting}" has to be a path inside the target, not ${path}`)
+  return clean
+}
+
+const generated = new Set(['dist', 'build', 'coverage'])
+
+/** True for a path that the config counts as source code, which is the only code that is read for flags and may be edited. */
+export function inSource(config: Pick<Config, 'source'>, path: string): boolean {
+  const parts = path.split('/')
+  if (parts.includes('node_modules')) return false
+  // With the whole target as source, the folders that a build writes at the top are not.
+  return config.source.some((folder) => (folder === '.' ? !generated.has(parts[0]!) : path.startsWith(`${folder}/`)))
 }

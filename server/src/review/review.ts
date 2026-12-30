@@ -12,7 +12,7 @@ import type { Config } from '../config.ts'
 import { listFlags } from '../flags/index.ts'
 import { git, repoRoot } from '../git.ts'
 import type { Run } from '../types.ts'
-import { checkAccess, githubRepo, openPullRequest, signIn, type GitHub } from './github.ts'
+import { checkAccess, githubRepo, isOpen, openPullRequest, signIn, type GitHub } from './github.ts'
 
 /** The repo changed since the run, so its diff no longer fits. A person has to look again. */
 class Outdated extends Error {}
@@ -71,6 +71,7 @@ export class Reviewer {
     if (store.run(id)?.state === 'approved') return store.run(id)!
     const run = this.inReview(id)
     const to = await this.destination()
+    await this.noEarlierRemoval(run, to)
     const folder = realpathSync(await mkdtemp(join(tmpdir(), 'flagsweep-review-')))
     const copy = join(folder, 'repo')
     try {
@@ -101,6 +102,19 @@ export class Reviewer {
     } finally {
       await git(to.repo, ['worktree', 'remove', '--force', copy]).catch(() => {})
       await rm(folder, { recursive: true, force: true })
+    }
+  }
+
+  /** One flag gets one pull request, so an earlier one has to be merged or closed first. */
+  private async noEarlierRemoval(run: Run, { repo, github }: Destination): Promise<void> {
+    const same = (r: Run) => r.id !== run.id && r.kind === run.kind && (r.kind === 'unused' || r.flag === run.flag)
+    const earlier = this.deps.store.runs({ state: 'approved' }).find(same)
+    if (!earlier) return
+    const what = run.kind === 'unused' ? 'unused entries' : 'this flag'
+    if (github && earlier.prUrl) {
+      if (await isOpen(github, earlier.prUrl)) throw new UserError(`There is already an open pull request that removes ${what}: ${earlier.prUrl}. Merge or close it, then approve again.`, 409)
+    } else if ((await git(repo, ['branch', '--list', earlier.branch!])).trim()) {
+      throw new UserError(`The branch “${earlier.branch}” already removes ${what}. Merge or delete it, then approve again.`, 409)
     }
   }
 
@@ -143,9 +157,9 @@ export class Reviewer {
     const before = await checkCode(latest.target, config.source)
 
     await git(copy, ['apply', '--3way', '--index', '--whitespace=nowarn', '-'], {}, run.diff!).catch(() => {
-      throw new Outdated(`“${base}” changed in the same lines since this run.`)
+      throw new Outdated(`This diff doesn’t fit on “${base}”. Either “${base}” changed in the same lines since this run, or the run read changes that aren’t on “${base}” yet.`)
     })
-    if (run.kind === 'agent' && readsOf(run.flag, latest).length) throw new Outdated(`New code on “${base}” uses this flag.`)
+    if (run.kind === 'agent' && readsOf(run.flag, latest).length) throw new Outdated(`“${base}” has code that still uses this flag, which wasn’t there during this run.`)
     if (run.kind === 'unused') {
       const left = new Set((await listFlags(latest, now)).flags.filter((f) => f.inFile).map((f) => f.name))
       const inUse = list.flags.filter((f) => f.inFile && !left.has(f.name) && !list.removableUnused.includes(f.name))

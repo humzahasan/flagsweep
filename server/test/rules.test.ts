@@ -20,7 +20,7 @@ describe('what the server refuses', () => {
   })
 
   test('keeping the branch that users do not see', async () => {
-    const { app } = start({ script: [...(goodRun as ScriptStep[]).slice(0, 5), finish('keep_off'), finish('keep_on')] })
+    const { app } = start({ script: [...goodRun.slice(0, 5), finish('keep_off'), finish('keep_on')] })
     const { run, events } = await runFlag(app, 'new-table')
     expect(events.find((e) => e.kind === 'refusal')).toMatchObject({ name: 'finish', output: { rule: 'wrong-branch' } })
     expect(run).toMatchObject({ state: 'review', decision: 'keep_on' })

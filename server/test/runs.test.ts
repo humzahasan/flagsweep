@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { scriptedModel, type ScriptStep } from '../src/models/scripted.ts'
-import type { LiveMessage, RunEvent } from '../src/types.ts'
-import { goodRun, post, removeNewTable, runFlag, smallApp, start } from './helpers.ts'
+import { scriptedModel } from '../src/models/scripted.ts'
+import type { FlagsView, LiveMessage, RunEvent } from '../src/types.ts'
+import { get, goodRun, post, removeNewTable, runFlag, smallApp, start } from './helpers.ts'
 
 const tools = (events: RunEvent[]) => events.filter((e) => e.kind === 'tool' || e.kind === 'refusal')
 
@@ -48,6 +48,13 @@ describe('a run that removes a flag', () => {
     expect(other).not.toBe(first)
   })
 
+  test('a JavaScript diff keeps its lighter-check mark in an app that is mostly TypeScript', async () => {
+    const files = { ...smallApp, 'src/a.ts': 'export const a = 1', 'src/b.ts': 'export const b = 1', 'src/c.ts': 'export const c = 1', 'src/d.ts': 'export const d = 1', 'src/e.ts': 'export const e = 1', 'src/f.ts': 'export const f = 1' }
+    const { app } = start({ files })
+    expect((await get<FlagsView>(app, '/api/flags')).language).toBe('typescript')
+    expect((await runFlag(app, 'new-table')).run).toMatchObject({ state: 'review', check: { language: 'javascript' } })
+  })
+
   test('works on a TypeScript app, in a subfolder of a git repo', async () => {
     const files = Object.fromEntries(
       Object.entries(smallApp).map(([path, text]) => [`web/${path.replace('.jsx', '.tsx').replace('.js"', '.ts"').replace(/\.js$/, '.ts')}`, text.replaceAll('.jsx', '.tsx').replaceAll("'./useFlag.js'", "'./useFlag.ts'").replace('({ rows })', '({ rows }: { rows: string[] })')]),
@@ -55,7 +62,7 @@ describe('a run that removes a flag', () => {
     files['web/tsconfig.json'] = '{ "extends": "../tsconfig.base.json" }'
     files['tsconfig.base.json'] = '{ "compilerOptions": { "strict": true, "jsx": "preserve", "module": "esnext", "moduleResolution": "bundler", "resolveJsonModule": true, "allowImportingTsExtensions": true, "noEmit": true } }'
     const edits = JSON.parse(JSON.stringify(removeNewTable).replaceAll('.jsx', '.tsx').replaceAll('useFlag.js', 'useFlag.ts').replace('({ rows })', '({ rows }: { rows: string[] })'))
-    const script = (goodRun as ScriptStep[]).map((s) =>
+    const script = goodRun.map((s) =>
       'call' in s && s.call === 'propose_change' ? { ...s, input: edits } : 'call' in s && s.call === 'read_file' ? { ...s, input: { path: 'src/App.tsx' } } : s,
     )
     const { app, target } = start({ files, git: true, script, config: {} })

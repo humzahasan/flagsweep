@@ -1,5 +1,5 @@
 import { Ajv, type ValidateFunction } from 'ajv'
-import type { Config } from '../config.ts'
+import { inSource, type Config } from '../config.ts'
 import { distance, readerFor, scanCode } from '../flags/index.ts'
 import type { ToolSpec } from '../models/client.ts'
 import type { CheckResult, Decision, Flag, FlagList, Site } from '../types.ts'
@@ -94,7 +94,8 @@ type Edit = { path: string; find: string; replace: string }
 /** The six tools for one run. They only ever touch the temporary copy. */
 export class Tools {
   private baseline: Promise<CodeError[]> | null = null
-  private changed = false
+  /** The files that the agent changed or deleted. */
+  private readonly changed = new Set<string>()
   private check: CheckResult | null = null
   /** Places that still read the flag after the last edit. */
   private stillUsed: Site[] = []
@@ -188,7 +189,7 @@ export class Tools {
     signal.throwIfAborted()
     for (const [file, content] of next) await this.workspace.write(file, content)
     for (const file of deleted) await this.workspace.delete(file)
-    this.changed = true
+    for (const file of [...next.keys(), ...deleted]) this.changed.add(file)
     this.check = null
     await this.updateFlagFile()
 
@@ -201,7 +202,7 @@ export class Tools {
   private editable(path: string): string | ToolResult {
     const file = this.workspace.find(path)
     if (file === this.config.flagFile) return refuse({ rule: 'outside', message: "The server edits the flag file for you. Leave it out and send the other edits." })
-    if (file && this.config.source.some((folder) => file.startsWith(`${folder}/`))) return file
+    if (file && inSource(this.config, file)) return file
     if (file) return refuse({ rule: 'outside', message: `You can only change files in ${this.config.source.join(', ')}, not ${file}.` })
     return error(`There is no file ${path}, so nothing was changed.`)
   }
@@ -215,9 +216,11 @@ export class Tools {
   }
 
   private async runTypecheck(signal: AbortSignal): Promise<ToolResult> {
-    if (!this.changed) return error('There is nothing to check yet. Use propose_change first.')
+    if (!this.changed.size) return error('There is nothing to check yet. Use propose_change first.')
     const errors = newErrors(await this.baseline!, await checkCode(this.workspace.target, this.config.source, signal))
-    this.check = { ok: errors.length === 0, language: this.list.language, errors }
+    // One JavaScript file is enough for the lighter check, because its types aren't known.
+    const language = [...this.changed].every((file) => /\.[mc]?tsx?$/.test(file)) ? 'typescript' : 'javascript'
+    this.check = { ok: errors.length === 0, language, errors }
     return ok(errors.length ? `Your edits caused ${errors.length} new ${errors.length === 1 ? 'error' : 'errors'}:\n${errors.slice(0, 30).join('\n')}` : 'No new errors.')
   }
 
@@ -227,7 +230,7 @@ export class Tools {
     }
     const refusal = mayRemove(this.flag, this.config.staleDays) ?? rightBranch(this.flag, decision)
     if (refusal) return refuse(refusal)
-    if (!this.changed) return refuse({ rule: 'not-checked', message: 'Nothing has changed yet. Remove the flag with propose_change first.' })
+    if (!this.changed.size) return refuse({ rule: 'not-checked', message: 'Nothing has changed yet. Remove the flag with propose_change first.' })
     if (this.stillUsed.length) {
       return refuse({
         rule: 'still-used',
@@ -239,7 +242,7 @@ export class Tools {
   }
 }
 
-/** Where the code reads a flag. A name in a comment or a CSS class doesn't count. */
+/** Where the code reads a flag, or may. A name in a comment or a CSS class doesn't count. */
 export const readsOf = (name: string, config: Config): Site[] => scanCode(config).usageOf(name).sites.filter((s) => s.how !== 'text')
 
 function describe(flag: Flag): string {

@@ -142,7 +142,7 @@ function FlagRow({ flag, showGroup, actions }: { flag: Flag; showGroup: boolean;
   )
 }
 
-const how: Record<Site['how'], string> = { call: '', pattern: 'at runtime', text: 'as text' }
+const how: Record<Site['how'], string> = { call: '', pattern: 'at runtime', string: 'as a string', text: 'as text' }
 
 function Sites({ sites }: { sites: Site[] }) {
   const [open, setOpen] = useState(false)

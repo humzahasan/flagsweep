@@ -87,7 +87,7 @@ test('a name the code asks for but the file lacks is a flag too', async () => {
     inFile: false,
     permanent: false,
     age: { days: null, source: 'none' },
-    usage: { kind: 'direct', sites: [{ file: 'src/App.jsx', line: 13, how: 'call', text: "const extra = useFlag('brand-new-thing')" }] },
+    usage: { kind: 'direct', doubt: null, sites: [{ file: 'src/App.jsx', line: 13, how: 'call', text: "const extra = useFlag('brand-new-thing')" }] },
     group: 'run',
     reason: 'The code asks for it, but it isn’t in the flag file.',
   })
@@ -109,14 +109,14 @@ test('a TypeScript app with an XML flag file, mapped fields and two flag functio
     ['one-click', 'direct', 'run'],
     ['region-eu', 'dynamic', 'run'],
     ['region-us', 'dynamic', 'run'],
-    // A name is looked up at runtime, so a name written elsewhere as a string may be it.
+    // The only name in a map, but the key is only known at runtime.
     ['plan-pro', 'dynamic', 'run'],
-    ['mapped-name', 'dynamic', 'run'],
-    // A JSX attribute is not somewhere a lookup finds names.
+    ['mapped-name', 'direct', 'run'],
+    // A CSS class is not somewhere a lookup finds names.
     ['styled-only', 'text', 'run'],
     ['plain-unused', 'none', 'unused'],
   ])
-  expect(flags.flag('mapped-name').usage.sites.map((s) => [s.line, s.how])).toEqual([[11, 'pattern'], [9, 'call'], [8, 'text']])
+  expect(flags.flag('mapped-name').usage.sites.map((s) => [s.line, s.how])).toEqual([[9, 'call'], [11, 'string'], [8, 'text']])
 })
 
 test('symlinks that leave the target are not read', async () => {
@@ -127,7 +127,7 @@ test('symlinks that leave the target are not read', async () => {
   symlinkSync(join(outside, 'other.js'), join(target, 'src/other.js'))
   symlinkSync(join(target, 'src'), join(target, 'src/loop'))
   const flags = await list(configFor(target))
-  expect(flags.flag('gone-sidebar').usage).toEqual({ kind: 'none', sites: [] })
+  expect(flags.flag('gone-sidebar').usage).toEqual({ kind: 'none', sites: [], doubt: null })
   expect(flags.flag('new-table').usage.sites).toHaveLength(1)
 })
 

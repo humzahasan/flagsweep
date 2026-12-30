@@ -1,21 +1,26 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { extname, join, relative, sep } from 'node:path'
 import ts from 'typescript'
+import { inSource, type Config } from '../config.ts'
 import { UserError } from '../errors.ts'
-import type { Config } from '../config.ts'
+import { projectSettings } from '../project.ts'
 import type { Language, Site, Usage } from '../types.ts'
+import { isExact, openNames, type Name } from './names.ts'
 
-const kinds: Record<string, ts.ScriptKind> = {
+const codeKinds: Record<string, ts.ScriptKind> = {
   '.js': ts.ScriptKind.JSX, '.jsx': ts.ScriptKind.JSX, '.mjs': ts.ScriptKind.JS, '.cjs': ts.ScriptKind.JS,
-  '.ts': ts.ScriptKind.TS, '.tsx': ts.ScriptKind.TSX,
+  '.ts': ts.ScriptKind.TS, '.tsx': ts.ScriptKind.TSX, '.mts': ts.ScriptKind.TS, '.cts': ts.ScriptKind.TS,
 }
+/** Files that can name a flag, but that aren't read as code. */
+const textKinds = new Set(['.json', '.jsonc', '.mdx', '.html', '.vue', '.svelte', '.astro', '.yml', '.yaml', '.graphql', '.gql'])
 
-type SourceFile = { path: string; text: string; lines: string[] }
+type SourceFile = { path: string; text: string; lines: string[]; code: ts.SourceFile | null }
 /** A line in a file, counted from 0. */
 type Place = { file: SourceFile; at: number }
 
 function sourceFiles(config: Config): SourceFile[] {
   const root = realpathSync(config.target)
+  const flagFile = join(root, config.flagFile)
   const seen = new Set<string>()
   const files: SourceFile[] = []
   const walk = (path: string) => {
@@ -25,13 +30,17 @@ function sourceFiles(config: Config): SourceFile[] {
     } catch {
       return // a link to nothing
     }
-    const parts = relative(root, real).split(sep)
-    if (parts[0] === '..' || parts.includes('node_modules') || seen.has(real)) return
+    const inTarget = relative(root, real).split(sep)
+    if (inTarget[0] === '..' || seen.has(real) || real === flagFile) return
     seen.add(real)
+    const own = relative(config.target, path).split(sep).join('/')
+    if (own && !config.source.includes(own) && !inSource(config, own)) return
     if (statSync(real).isDirectory()) return readdirSync(path).sort().forEach((name) => walk(join(path, name)))
-    if (!(extname(path) in kinds)) return
+    const kind = codeKinds[extname(path)]
+    if (kind === undefined && !textKinds.has(extname(path))) return
     const text = readFileSync(real, 'utf8')
-    files.push({ path: relative(config.target, path).split(sep).join('/'), text, lines: text.split('\n') })
+    const code = kind === undefined ? null : ts.createSourceFile(join(config.target, own), text, ts.ScriptTarget.Latest, true, kind)
+    files.push({ path: own, text, lines: text.split('\n'), code })
   }
   for (const folder of config.source) {
     const path = join(config.target, folder)
@@ -42,72 +51,118 @@ function sourceFiles(config: Config): SourceFile[] {
   return files
 }
 
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-/** What a name built from fixed text and values can turn into, or null when no text is fixed. */
-function namePattern(node: ts.Expression): RegExp | null {
-  // null stands for a part that is only known at runtime.
-  const parts = (part: ts.Expression): (string | null)[] => {
-    if (ts.isStringLiteralLike(part)) return [part.text]
-    if (ts.isTemplateExpression(part)) return [part.head.text, ...part.templateSpans.flatMap((span) => [null, span.literal.text])]
-    if (ts.isBinaryExpression(part) && part.operatorToken.kind === ts.SyntaxKind.PlusToken) return [...parts(part.left), ...parts(part.right)]
-    return [null]
+/** Links every name in the code to where it was declared. It checks no types, so it is quick. */
+function nameChecker(config: Config, files: SourceFile[]): ts.TypeChecker {
+  const byPath = new Map(files.flatMap(({ code }) => (code ? [[code.fileName, code] as const] : [])))
+  const own = projectSettings(config.target, (file) => byPath.has(file))?.options ?? {}
+  const host: ts.CompilerHost = {
+    fileExists: (path) => byPath.has(path),
+    readFile: (path) => byPath.get(path)?.text,
+    getSourceFile: (path) => byPath.get(path),
+    getDefaultLibFileName: () => 'lib.d.ts',
+    getCurrentDirectory: () => config.target,
+    getCanonicalFileName: (path) => path,
+    useCaseSensitiveFileNames: () => true,
+    getNewLine: () => '\n',
+    writeFile: () => {},
   }
-  const found = parts(node)
-  return found.some(Boolean) ? new RegExp(`^${found.map((p) => (p === null ? '.*' : escape(p))).join('')}$`) : null
+  const paths = { ...(own.baseUrl && { baseUrl: own.baseUrl }), ...(own.paths && { paths: own.paths, pathsBasePath: own.pathsBasePath }) }
+  return ts.createProgram([...byPath.keys()], {
+    ...paths,
+    allowJs: true, noLib: true, types: [], jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.Latest,
+    module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, allowImportingTsExtensions: true, noEmit: true,
+  }, host).getTypeChecker()
 }
 
-function unwrap(node: ts.Expression): ts.Expression {
-  return ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node) || ts.isTypeAssertionExpression(node)
-    ? unwrap(node.expression)
-    : node
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const toPattern = (name: Name) => new RegExp(`^${name.map((part) => (part === null ? '.*' : escape(part))).join('')}$`)
+
+/** Attributes that never hold a flag. */
+const styling = new Set(['className', 'class', 'id', 'style', 'htmlFor'])
+
+/** The JSX attribute that a string is the value of, or null. */
+function attributeOf(node: ts.Node): string | null {
+  const holder = ts.isJsxExpression(node.parent) ? node.parent.parent : node.parent
+  return ts.isJsxAttribute(holder) ? holder.name.getText() : null
+}
+const inStyling = (node: ts.Node) => {
+  for (let at: ts.Node | undefined = node; at && !ts.isStatement(at); at = at.parent) {
+    if (ts.isJsxAttribute(at)) return styling.has(at.name.getText())
+  }
+  return false
 }
 
-const inAttribute = (node: ts.Node) => ts.isJsxAttribute(node.parent) || (ts.isJsxExpression(node.parent) && ts.isJsxAttribute(node.parent.parent))
+export type CodeScan = { language: Language; asked: string[]; usageOf: (name: string) => Usage }
 
-/** How the code reads each name, and which names it asks for directly. */
-export function scanCode(config: Config): { language: Language; asked: string[]; usageOf: (name: string) => Usage } {
+/** How the code reads each name, and which names it asks for. */
+export function scanCode(config: Config): CodeScan {
   const files = sourceFiles(config)
-  const calls = new Map<string, Place[]>()
-  const patterns: (Place & { pattern: RegExp })[] = []
-  /** Strings and object keys that a runtime lookup could take a name from. */
-  const strings = new Map<string, Place[]>()
-  /** True once some call gets a name that the code doesn't write out. */
-  let lookedUp = false
-  const add = (map: Map<string, Place[]>, name: string, place: Place) => map.set(name, [...(map.get(name) ?? []), place])
+  const code = files.flatMap(({ code }) => (code ? [code] : []))
+  const byName = new Map(files.map((file) => [file.code?.fileName, file]))
+  const place = (node: ts.Node): Place => {
+    const source = node.getSourceFile()
+    return { file: byName.get(source.fileName)!, at: source.getLineAndCharacterOfPosition(node.getStart(source)).line }
+  }
+  const names = openNames(nameChecker(config, files), code, config.flagFunctions)
 
-  for (const file of files) {
-    const source = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest, true, kinds[extname(file.path)])
-    const place = (node: ts.Node): Place => ({ file, at: source.getLineAndCharacterOfPosition(node.getStart(source)).line })
-    const visit = (node: ts.Node) => {
-      if (ts.isCallExpression(node) && node.arguments.length) {
-        const callee = ts.isPropertyAccessExpression(node.expression) ? node.expression.name : node.expression
-        if (ts.isIdentifier(callee) && config.flagFunctions.includes(callee.text)) {
-          const argument = unwrap(node.arguments[0]!)
-          if (ts.isStringLiteralLike(argument)) {
-            add(calls, argument.text, place(node))
-            visit(node.expression)
-            return node.arguments.slice(1).forEach(visit)
-          }
-          const pattern = namePattern(argument)
-          if (pattern) patterns.push({ pattern, ...place(node) })
-          if (!pattern || !ts.isTemplateExpression(argument)) lookedUp = true
-        }
-      }
-      if (ts.isStringLiteralLike(node) && !inAttribute(node)) add(strings, node.text, place(node))
-      else if ((ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) && ts.isIdentifier(node.name)) add(strings, node.name.text, place(node))
-      ts.forEachChild(node, visit)
+  const add = (map: Map<string, Place[]>, name: string, at: Place) => map.set(name, [...(map.get(name) ?? []), at])
+  const calls = new Map<string, Place[]>()
+  const chosen = new Map<string, Place[]>()
+  const patterns: (Place & { pattern: RegExp })[] = []
+  /** The first place that asks for a flag by a name that can't be worked out. */
+  let lookup: Place | null = null
+  const counted = new Set<ts.Node>()
+  for (const read of names.reads) {
+    const at = place(read.node)
+    if (!read.names.length) continue
+    if (read.names.some((name) => name.every((part) => part === null))) lookup ??= at
+    if (!read.picked && isExact(read.names[0]!)) {
+      add(calls, read.names[0]!.join(''), at)
+      read.strings.forEach((node) => counted.add(node))
+      continue
     }
-    visit(source)
+    for (const name of read.names) {
+      if (isExact(name)) add(chosen, name.join(''), at)
+      else if (name.some((part) => part !== null)) patterns.push({ pattern: toPattern(name), ...at })
+    }
+  }
+
+  /** Strings that are written out somewhere other than in a read, and the object keys among them. */
+  const strings = new Map<string, Place[]>()
+  const attributes = new Map<string, Place[]>()
+  const keys = new Map<string, Place[]>()
+  /** Text that is put together from pieces, anywhere. */
+  const built: { pattern: RegExp; node: ts.Node }[] = []
+  const visit = (node: ts.Node) => {
+    if (ts.isImportDeclaration(node)) return
+    if (ts.isStringLiteralLike(node)) {
+      if (!counted.has(node) && !inStyling(node)) add(attributeOf(node) ? attributes : strings, node.text, place(node))
+    } else if ((ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) && ts.isIdentifier(node.name)) {
+      add(keys, node.name.text, place(node))
+    } else if ((ts.isTemplateExpression(node) || (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken)) && !inStyling(node)) {
+      for (const name of names.resolve(node)) {
+        // Two letters at least, or "${a}-${b}" would stand for every flag there is.
+        if (!isExact(name) && name.some((part) => part && /[a-z\d].*[a-z\d]/i.test(part))) built.push({ pattern: toPattern(name), node })
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  code.forEach(visit)
+  for (const file of files.filter((f) => !f.code)) {
+    file.lines.forEach((line, at) => {
+      for (const [, text] of line.matchAll(/["'`]([^"'`]+)["'`]/g)) add(strings, text!, { file, at })
+    })
   }
 
   /** Every line that holds the name, in any way at all. */
   const mentions = (name: string): Place[] =>
     files.flatMap((file) => (file.text.includes(name) ? file.lines.flatMap((line, at) => (line.includes(name) ? [{ file, at }] : [])) : []))
+  const where = ({ file, at }: Place) => `${file.path}:${at + 1}`
 
+  const typed = code.filter((f) => /\.[mc]?tsx?$/.test(f.fileName) && !f.isDeclarationFile).length
   return {
-    language: files.some((f) => /\.tsx?$/.test(f.path)) ? 'typescript' : 'javascript',
-    asked: [...calls.keys()],
+    language: typed > code.length / 2 ? 'typescript' : 'javascript',
+    asked: [...new Set([...calls.keys(), ...chosen.keys()])],
     usageOf(name) {
       const sites = new Map<string, Site>()
       // The strongest kind comes first, so a line is listed once, with that kind.
@@ -117,16 +172,22 @@ export function scanCode(config: Config): { language: Language; asked: string[];
           if (!sites.has(key)) sites.set(key, { file: file.path, line: at + 1, text: file.lines[at]!.trim().slice(0, 200), how })
         }
       }
-      const built = [...patterns.filter((p) => p.pattern.test(name)), ...(lookedUp ? (strings.get(name) ?? []) : [])]
-      const called = calls.get(name) ?? []
-      addSites('pattern', built)
-      addSites('call', called)
+      const written = strings.get(name) ?? []
+      addSites('pattern', [...patterns.filter((p) => p.pattern.test(name)), ...(chosen.get(name) ?? []), ...(lookup ? [...written, ...(keys.get(name) ?? [])] : [])])
+      const dynamic = sites.size > 0
+      addSites('call', calls.get(name) ?? [])
+      addSites('string', [...written, ...(attributes.get(name) ?? [])])
+      const direct = sites.size > 0
       addSites('text', mentions(name))
-      const all = [...sites.values()]
-      const kind = built.length ? 'dynamic' : called.length ? 'direct' : all.length ? 'text' : 'none'
+      const kind = dynamic ? 'dynamic' : direct ? 'direct' : sites.size ? 'text' : 'none'
       // Strongest first, so the first site shown is the one that explains the kind.
-      const rank = ['pattern', 'call', 'text']
-      return { kind, sites: all.sort((a, b) => rank.indexOf(a.how) - rank.indexOf(b.how)) }
+      const rank = ['pattern', 'call', 'string', 'text']
+      const usage: Usage = { kind, sites: [...sites.values()].sort((a, b) => rank.indexOf(a.how) - rank.indexOf(b.how)), doubt: null }
+      if (kind !== 'none') return usage
+      const maker = built.find((each) => each.pattern.test(name))
+      if (maker) usage.doubt = `${where(place(maker.node))} could put this name together`
+      else if (lookup) usage.doubt = `${where(lookup)} looks up a flag by a name that can’t be worked out`
+      return usage
     },
   }
 }

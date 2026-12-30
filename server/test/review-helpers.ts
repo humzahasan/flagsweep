@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { onTestFinished } from 'vitest'
 import type { Run } from '../src/types.ts'
-import { git, post, runFlag, smallApp, start, writeApp } from './helpers.ts'
+import { git, goodRun, post, runFlag, smallApp, start, writeApp } from './helpers.ts'
 
 export const token = 'test-token-that-must-not-leak'
 
@@ -21,7 +21,7 @@ export async function fakeGitHub(target: string) {
   git(target, 'push', '-q', bare, 'main')
 
   const requests: Request[] = []
-  const pulls: { head: string; html_url: string }[] = []
+  const pulls: { head: string; html_url: string; state: string }[] = []
   const state = { fail: null as { method: string; status: number } | null }
   const server = createServer(async (request, response) => {
     const text = await read(request)
@@ -32,8 +32,10 @@ export async function fakeGitHub(target: string) {
     const { fail } = state
     if (fail && fail.method === request.method) return answer(fail.status, { message: `Bad request with ${token}` })
     if (pathname === '/repos/acme/shop') return answer(200, { full_name: 'acme/shop' })
+    const one = /\/pulls\/(\d+)$/.exec(pathname)
+    if (one) return answer(200, pulls[Number(one[1]) - 1])
     if (request.method === 'GET') return answer(200, pulls.filter((p) => `acme:${p.head}` === searchParams.get('head')))
-    pulls.push({ head: body.head, html_url: `https://github.com/acme/shop/pull/${pulls.length + 1}` })
+    pulls.push({ head: body.head, html_url: `https://github.com/acme/shop/pull/${pulls.length + 1}`, state: 'open' })
     return answer(201, pulls.at(-1))
   })
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
@@ -55,7 +57,8 @@ const read = async (request: IncomingMessage) => {
 export async function waitingRun(options: { github?: boolean } = {}) {
   const target = writeApp(smallApp, { git: true })
   const github = options.github ? await fakeGitHub(target) : null
-  const { app, store } = start({ target, ...(github ? { githubToken: token, githubApi: github.api } : {}) })
+  // Enough replies for a second run of the same flag.
+  const { app, store } = start({ target, script: [...goodRun, ...goodRun], ...(github ? { githubToken: token, githubApi: github.api } : {}) })
   const { run } = await runFlag(app, 'new-table')
   if (run.state !== 'review') throw new Error(`The run ended as ${run.state}: ${run.reason}`)
   const approve = async () => {

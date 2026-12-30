@@ -61,7 +61,7 @@ test('a second click does not start a second sweep', async () => {
 
 describe('the cost limit', () => {
   test('pauses the sweep, keeps its queue, and lets a person continue with more', async () => {
-    const { app } = start({ model: quick(0.4), config: { limits: { steps: 15, runCost: 0.5, sweepCost: 1, atOnce: 3 } } })
+    const { app } = start({ model: quick(0.4), config: { limits: { steps: 15, minutes: 10, runCost: 0.5, sweepCost: 1, atOnce: 3 } } })
 
     const paused = await sweepNow(app)
 
@@ -78,7 +78,7 @@ describe('the cost limit', () => {
 
 describe('pausing by hand', () => {
   test('keeps the queue, and a queued flag can still be started on its own', async () => {
-    const { app } = start({ model: quick(), config: { limits: { steps: 15, runCost: 0.5, sweepCost: 5, atOnce: 1 } } })
+    const { app } = start({ model: quick(), config: { limits: { steps: 15, minutes: 10, runCost: 0.5, sweepCost: 5, atOnce: 1 } } })
     await post(app, '/api/sweep')
     expect((await post(app, '/api/sweep/pause')).json()).toMatchObject({ state: 'paused' })
     const paused = await ended(app)
@@ -151,9 +151,18 @@ test('a sweep asks again only when the code changed or the run was stopped', asy
 test('a provider error pauses the sweep, so the other flags do not fail the same way', async () => {
   const { app } = start({
     model: { ...quick(), next: async () => { throw new ModelError('The API key was not accepted.') } },
-    config: { limits: { steps: 15, runCost: 0.5, sweepCost: 5, atOnce: 1 } },
+    config: { limits: { steps: 15, minutes: 10, runCost: 0.5, sweepCost: 5, atOnce: 1 } },
   })
   expect(await sweepNow(app)).toMatchObject({ state: 'paused', note: 'The API key was not accepted.', counts: { handed: 1, queued: 3 } })
+})
+
+test('a provider that hangs pauses the sweep too', async () => {
+  const { app } = start({
+    model: stuck(),
+    timeouts: { model: 20, tool: 5000, typecheck: 5000 },
+    config: { limits: { steps: 15, minutes: 10, runCost: 0.5, sweepCost: 5, atOnce: 1 } },
+  })
+  expect(await sweepNow(app)).toMatchObject({ state: 'paused', note: "The model didn't answer within 20 milliseconds.", counts: { handed: 1, queued: 3 } })
 })
 
 test('a sweep with nothing to do, or without a model, says so', async () => {

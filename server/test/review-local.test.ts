@@ -33,6 +33,19 @@ describe('approving without a GitHub token', () => {
     expect(git(target, 'rev-parse', 'flagsweep/remove-new-table')).toBe(older)
   })
 
+  test('makes no second branch for a flag while the first one is there', async () => {
+    const { app, target, approve } = await waitingRun()
+    const { body: first } = await approve()
+    const { run: second } = await runFlag(app, 'new-table')
+
+    const early = await post(app, `/api/runs/${second.id}/approve`)
+    expect(early.statusCode).toBe(409)
+    expect(early.json().error).toBe('The branch “flagsweep/remove-new-table” already removes this flag. Merge or delete it, then approve again.')
+
+    git(target, 'branch', '-D', first.branch!)
+    expect((await post(app, `/api/runs/${second.id}/approve`)).json()).toMatchObject({ state: 'approved', branch: 'flagsweep/remove-new-table' })
+  })
+
   test('explains itself when the target has no git repo, and keeps the run open', async () => {
     const { app } = start()
     const { run } = await runFlag(app, 'new-table')

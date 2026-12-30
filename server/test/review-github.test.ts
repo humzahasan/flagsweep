@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { get, git } from './helpers.ts'
+import { get, git, post, runFlag } from './helpers.ts'
 import { token, waitingRun } from './review-helpers.ts'
 
 describe('approving with a GitHub token', () => {
@@ -54,5 +54,19 @@ describe('approving with a GitHub token', () => {
 
     expect(body).toMatchObject({ state: 'approved', branch: 'flagsweep/remove-new-table' })
     expect(git(github.bare, 'branch', '--list', 'flagsweep/*').trim().split('\n')).toHaveLength(1)
+  })
+
+  test('opens no second pull request for a flag while the first one is open', async () => {
+    const { app, github, approve } = await waitingRun({ github: true })
+    await approve()
+    const { run: second } = await runFlag(app, 'new-table')
+
+    const early = await post(app, `/api/runs/${second.id}/approve`)
+    expect(early.statusCode).toBe(409)
+    expect(early.json().error).toContain('already an open pull request that removes this flag: https://github.com/acme/shop/pull/1')
+
+    github.pulls[0]!.state = 'closed'
+    const later = await post(app, `/api/runs/${second.id}/approve`)
+    expect(later.json()).toMatchObject({ state: 'approved', prUrl: 'https://github.com/acme/shop/pull/2' })
   })
 })

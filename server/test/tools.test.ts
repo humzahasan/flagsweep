@@ -24,11 +24,19 @@ describe('the tools', () => {
   test('cannot see secrets, packages or anything outside the app', async () => {
     const files = {
       ...smallApp, '.env': 'TOP_SECRET=1', 'src/deploy.pem': 'TOP_SECRET', '.npmrc': '//registry/:_authToken=TOP_SECRET', 'node_modules/x/index.js': 'TOP_SECRET',
+      'src/credentials.json': 'TOP_SECRET', 'config/secrets.yml': 'TOP_SECRET', 'dist/app.js': 'TOP_SECRET',
     }
     expect(output(await one({ call: 'search_code', input: { text: 'TOP_SECRET' } }, files, true), 'search_code')).toBe('No file contains "TOP_SECRET".')
     for (const path of ['.env', '.npmrc', '../../../../etc/passwd', '/etc/passwd', 'node_modules/x/index.js']) {
       expect(output(await one({ call: 'read_file', input: { path } }, files), 'read_file')).toContain('There is no file')
     }
+  })
+
+  test('see source folders that are named like build output', async () => {
+    const files = { ...smallApp, 'src/build/steps.js': 'export const FIND_ME = 1', 'src/coverage/map.js': 'export const FIND_ME = 2' }
+    const found = output(await one({ call: 'search_code', input: { text: 'FIND_ME' } }, files), 'search_code')
+    expect(found).toContain('src/build/steps.js')
+    expect(found).toContain('src/coverage/map.js')
   })
 
   test('change nothing when one edit of several is wrong', async () => {

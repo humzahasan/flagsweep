@@ -41,7 +41,7 @@ export function start(options: Options = {}) {
       staleDays: 90,
       baseBranch: 'main',
       model: null,
-      limits: { steps: 15, runCost: 0.5, sweepCost: 5, atOnce: 3 },
+      limits: { steps: 15, minutes: 10, runCost: 0.5, sweepCost: 5, atOnce: 3 },
       prices: {},
       ...config,
     },

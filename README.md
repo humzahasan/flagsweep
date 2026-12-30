@@ -72,7 +72,7 @@ Edit `flagsweep.config.json`:
 | `fields` | What your file calls the `name`, `rollout`, `addedAt`, `changedAt` and `permanent` of a flag |
 | `staleDays` | How old a flag must be. 90 by default |
 | `baseBranch` | The branch that pull requests go to |
-| `limits` | Steps for one run, dollars for one run and one sweep, and runs at once |
+| `limits` | Steps, `minutes` and dollars for one run, dollars for one sweep, and runs at once |
 
 If your file has no date for the last change, FlagSweep reads it from git history. If git can't tell either, it counts from the date the flag was added, and marks that age as estimated.
 

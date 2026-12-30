@@ -9,7 +9,7 @@ import { get, post, start } from './helpers.ts'
 
 /** Every case leaves its flag, so no try has code to check and a whole eval takes seconds. */
 const leaving = Object.fromEntries(Object.keys(correct).map((id) => [id, { decision: 'leave' } as Answer]))
-const limits = (change: object = {}) => ({ limits: { steps: 15, runCost: 0.5, sweepCost: 5, atOnce: 3, ...change } })
+const limits = (change: object = {}) => ({ limits: { steps: 15, minutes: 10, runCost: 0.5, sweepCost: 5, atOnce: 3, ...change } })
 
 describe('the evals', () => {
   test('run twelve cases three times each, once, and keep the results', async () => {

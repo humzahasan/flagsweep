@@ -31,7 +31,10 @@ export const versionOf = (config: Config, model: ModelClient) =>
 export async function runAgent(input: AgentInput): Promise<Finish & { failure?: 'provider' }> {
   const { runId, list, workspace, model, config, store } = input
   const timeouts = input.timeouts ?? defaultTimeouts
-  const { steps: maxSteps, runCost } = config.limits
+  const { steps: maxSteps, minutes, runCost } = config.limits
+  const end = performance.now() + minutes * 60_000
+  const left = () => Math.max(0, end - performance.now())
+  const outOfTime = `The run reached its time limit of ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} without a decision.`
   const flag = list.flags.find((f) => f.name === input.flag)
   if (!flag) return handOver(`"${input.flag}" is no longer in the code or in the flag file.`)
 
@@ -43,20 +46,24 @@ export async function runAgent(input: AgentInput): Promise<Finish & { failure?: 
 
   while (true) {
     if (steps >= maxSteps) return handOver(`The agent used all ${maxSteps} steps without a decision.`)
+    if (!left()) return handOver(outOfTime)
     if (cost >= runCost) return handOver(`The run reached its cost limit of $${runCost.toFixed(2)} without a decision.`)
 
     const started = performance.now()
+    // The shorter limit is the one that ends a call, so it also decides what the person reads.
+    const lastCall = left() <= timeouts.model
     let reply: Reply
     try {
-      reply = await withTimeout(timeouts.model, (signal) => model.next({ system, messages, tools: toolSpecs, signal }))
+      reply = await withTimeout(Math.min(timeouts.model, left()), (signal) => model.next({ system, messages, tools: toolSpecs, signal }))
     } catch (error) {
-      const reason = error instanceof TimeoutError
-        ? `The model didn't answer within ${seconds(timeouts.model)}.`
+      const late = error instanceof TimeoutError
+      const reason = late
+        ? lastCall ? outOfTime : `The model didn't answer within ${seconds(timeouts.model)}.`
         : error instanceof ModelError ? error.message : 'The model call failed. The server log has the details.'
-      if (!(error instanceof TimeoutError || error instanceof ModelError)) console.error(error)
+      if (!(late || error instanceof ModelError)) console.error(error)
       store.addEvent(runId, { kind: 'model', name: model.id, step: steps + 1, error: reason, latencyMs: since(started) })
-      // The evals must not count this against the agent.
-      return { ...handOver(reason), ...(error instanceof ModelError ? { failure: 'provider' as const } : {}) }
+      // A provider that fails or hangs is not the agent's fault, so the evals don't count it. The next flag would meet the same problem, so a sweep pauses.
+      return { ...handOver(reason), ...((late && !lastCall) || error instanceof ModelError ? { failure: 'provider' as const } : {}) }
     }
     cost += costOf(model.price, reply)
     store.updateRun(runId, { cost })
@@ -86,13 +93,14 @@ export async function runAgent(input: AgentInput): Promise<Finish & { failure?: 
       store.updateRun(runId, { steps: ++steps })
       const limit = call.name === 'run_typecheck' || call.name === 'propose_change' ? timeouts.typecheck : timeouts.tool
       const toolStarted = performance.now()
+      const lastTool = left() <= limit
       const event = { step: steps, name: call.name, input: call.input }
       let result: ToolResult
       try {
-        result = await withTimeout(limit, (signal) => tools.call(call.name, call.input, signal))
+        result = await withTimeout(Math.min(limit, left()), (signal) => tools.call(call.name, call.input, signal))
       } catch (error) {
         const reason = error instanceof TimeoutError
-          ? `${inWords[call.name]} took longer than ${seconds(limit)}, so the run was stopped.`
+          ? lastTool ? outOfTime : `${inWords[call.name]} took longer than ${seconds(limit)}, so the run was stopped.`
           : `${inWords[call.name] ?? 'A tool'} failed, so the run was stopped. The server log has the details.`
         if (!(error instanceof TimeoutError)) console.error(error)
         store.addEvent(runId, { ...event, kind: 'tool', error: reason, latencyMs: since(toolStarted) })

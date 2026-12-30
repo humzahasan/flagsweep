@@ -53,7 +53,12 @@ export async function checkAccess(github: GitHub): Promise<void> {
   await call(github, `/repos/${github.repo}`)
 }
 
-type PullRequest = { html_url: string }
+type PullRequest = { html_url: string; state: string }
+
+/** False once someone merged or closed it. */
+export async function isOpen(github: GitHub, url: string): Promise<boolean> {
+  return (await call<PullRequest>(github, `/repos/${github.repo}/pulls/${url.split('/').at(-1)}`)).state === 'open'
+}
 
 /** Opens a pull request, or returns the open one that this branch already has. */
 export async function openPullRequest(github: GitHub, pr: { branch: string; base: string; title: string; body: string }): Promise<string> {

@@ -185,7 +185,7 @@ export class Runner {
     const run = store.createRun({ kind: 'unused', sweepId, flag: names.length === 1 ? '1 unused entry' : `${names.length} unused entries` })
     store.move(run.id, ['queued'], 'running')
     void this.inWorkspace(run.id, async (workspace) => {
-      const { ok, reason, diff, check } = await removeUnused(names, list.language, workspace, config)
+      const { ok, reason, diff, check } = await removeUnused(list.flags.filter((f) => names.includes(f.name)), list.language, workspace, config)
       store.addEvent(run.id, { kind: 'tool', name: 'remove_entries', input: { entries: names }, output: ok ? 'Removed' : reason })
       store.move(run.id, ['running'], ok ? 'review' : 'handed', { decision: ok ? 'remove_unused' : 'hand_over', reason, diff, check })
     }).finally(() => this.next())

@@ -13,7 +13,7 @@
   "staleDays": 90,
   "baseBranch": "main",
   "model": "gemini:gemini-helium",
-  "limits": { "steps": 15, "runCost": 0.5, "sweepCost": 5, "atOnce": 3 },
+  "limits": { "steps": 15, "minutes": 10, "runCost": 0.5, "sweepCost": 5, "atOnce": 3 },
   "prices": {
     "gemini:gemini-helium": { "input": 1.5, "output": 7.5 },
     "gemini:gemini-3.5-flash-lite": { "input": 0.3, "output": 2.5 }

@@ -29,7 +29,7 @@ export async function listFlags(config: Config, now: Date): Promise<FlagList> {
     language: code.language,
     staleDays: config.staleDays,
     flags,
-    removableUnused: flags.filter((f) => f.group === 'unused' && f.age.days !== null && f.age.days >= config.staleDays).map((f) => f.name),
+    removableUnused: flags.filter((f) => f.group === 'unused' && !f.usage.doubt && f.age.days !== null && f.age.days >= config.staleDays).map((f) => f.name),
   }
 }
 
@@ -55,6 +55,7 @@ function sortFlag(name: string, record: FlagRecord | null, age: Age, usage: Usag
   if (usage.kind === 'none') {
     const typo = missing.find((asked) => distance(asked, name) <= 2)
     if (typo) return as('person', `The code never mentions it, but it asks for “${typo}”, which looks like a misspelling of it`)
+    if (usage.doubt) return as('unused', `The code never mentions it, but ${usage.doubt}, so it may still be used`)
     if (age.days === null) return as('unused', 'The code never mentions it, and nothing shows how old it is')
     const since = age.source === 'estimated' ? `was added ${days} ago` : `changed only ${days} ago`
     if (!old) return as('unused', `The code never mentions it, but it ${since}, so its code may not be in yet`)

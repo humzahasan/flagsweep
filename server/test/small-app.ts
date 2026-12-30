@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { Script, ScriptStep } from '../src/models/scripted.ts'
+import type { ScriptStep } from '../src/models/scripted.ts'
 import type { Decision } from '../src/types.ts'
 
 export const today = new Date('2026-06-01T12:00:00Z')
@@ -67,7 +67,7 @@ export const removeNewTable = {
   ],
   delete: ['src/OldTable.jsx'],
 }
-export const goodRun: Script = [
+export const goodRun: ScriptStep[] = [
   { call: 'list_flags', input: { name: 'new-table' } },
   { call: 'search_code', input: { text: 'new-table' } },
   { call: 'read_file', input: { path: 'src/App.jsx' } },

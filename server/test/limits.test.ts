@@ -8,7 +8,7 @@ import { finish, get, goodRun, post, runFlag, start } from './helpers.ts'
 describe('a run that cannot finish goes to a person', () => {
   test.each<[string, Parameters<typeof start>[0], string]>([
     ['after 15 steps', { script: () => ({ call: 'list_flags' }) }, 'used all 15 steps'],
-    ['at the cost limit', { script: () => ({ call: 'list_flags' }), config: { limits: { steps: 15, runCost: 0.002, sweepCost: 5, atOnce: 3 } } }, 'cost limit of $0.00'],
+    ['at the cost limit', { script: () => ({ call: 'list_flags' }), config: { limits: { steps: 15, minutes: 10, runCost: 0.002, sweepCost: 5, atOnce: 3 } } }, 'cost limit of $0.00'],
     ['when the provider fails', { script: [{ fail: new ModelError('Google did not accept the API key.') }] }, 'did not accept the API key'],
     ['when the model declines', { script: [{ stop: 'refusal' }] }, 'declined'],
     ['when the answer is cut off', { script: [{ stop: 'length' }] }, 'cut off'],
@@ -27,6 +27,13 @@ describe('a run that cannot finish goes to a person', () => {
     const { run } = await runFlag(start({ model, timeouts: { model: 20, tool: 5000, typecheck: 5000 } }).app, 'new-table')
     expect(run.reason).toContain("didn't answer within 20 milliseconds")
     expect(stopped).toBe(true)
+  })
+
+  test('at its time limit, even if the model is still answering', async () => {
+    const model = { id: 'slow:1', price: { input: 1, output: 1 }, next: () => new Promise<never>(() => {}) }
+    const limits = { steps: 15, minutes: 0.0005, runCost: 0.5, sweepCost: 5, atOnce: 3 }
+    const { run } = await runFlag(start({ model, config: { limits } }).app, 'new-table')
+    expect(run).toMatchObject({ state: 'handed', reason: 'The run reached its time limit of 0.0005 minutes without a decision.' })
   })
 
   test('when the server restarts in the middle', async () => {

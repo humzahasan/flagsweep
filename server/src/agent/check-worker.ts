@@ -1,45 +1,28 @@
 // Runs in its own process, so a slow check can be stopped and never blocks the server.
 // Node runs this file directly, so it can only use TypeScript syntax that Node can strip.
 import { existsSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { relative, resolve } from 'node:path'
 import ts from 'typescript'
+import { projectSettings } from '../project.ts'
 
 const [target, ...source] = process.argv.slice(2) as [string, ...string[]]
 const folders = source.map((folder) => resolve(target, folder) + '/')
-const inSource = (file: string) => folders.some((folder) => file.startsWith(folder))
+const inSource = (file: string) => !file.includes('/node_modules/') && folders.some((folder) => file.startsWith(folder))
 
-function parse(path: string): ts.ParsedCommandLine {
-  const { config } = ts.readConfigFile(path, ts.sys.readFile)
-  return ts.parseJsonConfigFileContent(config ?? {}, ts.sys, dirname(path), undefined, path)
+/** For an app without settings of its own. */
+const plain: ts.CompilerOptions = {
+  jsx: ts.JsxEmit.ReactJSX,
+  target: ts.ScriptTarget.ESNext,
+  module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  resolveJsonModule: true,
+  allowImportingTsExtensions: true,
+  strict: false,
 }
 
-/** The project's own settings. A config that only points at other configs is followed one level. */
-function projectOptions(): { options: ts.CompilerOptions; files: string[] } {
-  for (const name of ['tsconfig.json', 'jsconfig.json']) {
-    const path = join(target, name)
-    if (!existsSync(path)) continue
-    const own = parse(path)
-    const linked = (own.projectReferences ?? []).map((r) => ts.resolveProjectReferencePath(r)).filter(existsSync).map(parse)
-    const match = [own, ...linked].find((config) => config.fileNames.some(inSource)) ?? own
-    return { options: match.options, files: match.fileNames }
-  }
-  return {
-    options: {
-      jsx: ts.JsxEmit.ReactJSX,
-      target: ts.ScriptTarget.ESNext,
-      module: ts.ModuleKind.ESNext,
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
-      resolveJsonModule: true,
-      allowImportingTsExtensions: true,
-      strict: false,
-    },
-    files: [],
-  }
-}
-
-const project = projectOptions()
+const project = projectSettings(target, inSource) ?? { options: plain, files: [] }
 const code = folders.filter((folder) => existsSync(folder)).flatMap((folder) =>
-  ts.sys.readDirectory(folder, ['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs'], ['**/node_modules']),
+  ts.sys.readDirectory(folder, ['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.mts', '.cts'], ['**/node_modules']),
 )
 const program = ts.createProgram([...new Set([...project.files, ...code])], {
   ...project.options,

@@ -2,12 +2,12 @@ import { existsSync, lstatSync, realpathSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import type { Config } from '../config.ts'
+import { inSource, type Config } from '../config.ts'
 import { git, headCommit, repoRoot } from '../git.ts'
 
 const skippedFolders = new Set(['node_modules', 'dist', 'build', 'coverage'])
 /** Never copied, so the model can't read them even when a repo has them committed. */
-const secret = /^\.env|^\.(npmrc|yarnrc|yarnrc\.yml|netrc|pypirc)$|^id_(rsa|dsa|ecdsa|ed25519)|\.(pem|key|p12|pfx|jks|keystore)$/i
+const secret = /^\.env|^\.(npmrc|yarnrc|yarnrc\.yml|netrc|pypirc)$|^id_(rsa|dsa|ecdsa|ed25519)|\.(pem|key|p12|pfx|jks|keystore)$|^(credentials?|secrets?|service[-_]?account.*)\.(json|ya?ml|toml|ini)$/i
 
 // The user's own git settings (hooks, signing, line endings) must not change the diff.
 const plainGit = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
@@ -37,7 +37,7 @@ export class Workspace {
       const paths = repo ? await trackedFiles(from) : await allFiles(from)
       const copied = new Set<string>()
       for (const path of paths) {
-        if (secret.test(basename(path)) || path.split('/').some((part) => skippedFolders.has(part))) continue
+        if (secret.test(basename(path)) || (!inSource(config, path) && path.split('/').some((part) => skippedFolders.has(part)))) continue
         // A link could point outside the app. A tracked file can also be missing from disk.
         if (!lstatSync(join(from, path), { throwIfNoEntry: false })?.isFile()) continue
         await mkdir(dirname(join(target, path)), { recursive: true })
@@ -118,7 +118,7 @@ async function allFiles(from: string): Promise<string[]> {
   const found: string[] = []
   const walk = async (folder: string) => {
     for (const entry of await readdir(join(from, folder), { withFileTypes: true })) {
-      if (skippedFolders.has(entry.name) || entry.name === '.git') continue
+      if (entry.name === 'node_modules' || entry.name === '.git') continue
       const path = folder ? `${folder}/${entry.name}` : entry.name
       if (entry.isDirectory()) await walk(path)
       else if (entry.isFile()) found.push(path)

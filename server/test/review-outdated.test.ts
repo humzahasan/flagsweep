@@ -6,7 +6,7 @@ const appWith = (from: string, to: string) => smallApp['src/App.jsx'].replace(fr
 
 test.each([
   ['the same lines changed', 'src/App.jsx', appWith('return <NewTable rows={rows} />', 'return <NewTable rows={rows} wide />'), /same lines/],
-  ['new code uses the flag', 'src/Extra.jsx', "import { useFlag } from './useFlag.js'\nexport const useExtra = () => useFlag('new-table')\n", /New code on “main” uses this flag/],
+  ['new code uses the flag', 'src/Extra.jsx', "import { useFlag } from './useFlag.js'\nexport const useExtra = () => useFlag('new-table')\n", /“main” has code that still uses this flag/],
   ['the flag was turned down', 'flags.json', smallApp['flags.json'].replace('"rollout": 100', '"rollout": 50'), /The flag changed on “main”/],
   ['the change breaks newer code', 'src/Extra.jsx', "import { OldTable } from './OldTable.jsx'\nexport const Extra = () => <OldTable rows={[]} />\n", /code check fails/],
 ])('hands over when %s', async (_name, path, text, reason) => {

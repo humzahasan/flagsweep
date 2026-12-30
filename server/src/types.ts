@@ -16,14 +16,20 @@ export type AgeSource = 'file' | 'git' | 'estimated' | 'none'
 export type Age = { days: number | null; source: AgeSource }
 
 /**
- * call:    a flag function is called with the name written out
- * pattern: the name fits a template string, or is written somewhere that a runtime lookup could find it
+ * call:    a flag function is asked for exactly this name
+ * pattern: the name is one of several that this place can ask for, or is written where a runtime lookup could find it
+ * string:  the name is written out as a string, so code we can't follow may ask for it
  * text:    the name is only words here, such as a comment or a CSS class
  */
-export type Site = { file: string; line: number; text: string; how: 'call' | 'pattern' | 'text' }
+export type Site = { file: string; line: number; text: string; how: 'call' | 'pattern' | 'string' | 'text' }
 
-/** The strongest kind among the sites, from dynamic (any pattern) through direct (any call) to text and none. */
-export type Usage = { kind: 'direct' | 'dynamic' | 'text' | 'none'; sites: Site[] }
+export type Usage = {
+  /** The strongest kind among the sites, from dynamic (any pattern) through direct (any call or string) to text and none. */
+  kind: 'direct' | 'dynamic' | 'text' | 'none'
+  sites: Site[]
+  /** Why a name that the code never mentions may still be used. */
+  doubt: string | null
+}
 
 /** What the sorting decided, before any model call. */
 export type Group = 'run' | 'stay' | 'unused' | 'person'
@@ -143,7 +149,8 @@ export type Settings = {
   canOpenPullRequests: boolean
 }
 
-export type Limits = { steps: number; runCost: number; sweepCost: number; atOnce: number }
+/** steps, minutes and runCost are for one run. */
+export type Limits = { steps: number; minutes: number; runCost: number; sweepCost: number; atOnce: number }
 
 export type RunDetail = { run: Run; events: RunEvent[] }
 

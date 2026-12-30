@@ -17,7 +17,7 @@ const app = createApp({
   model: scriptedModel(({ messages }) => {
     const isNewTable = (messages[0] as { text: string }).text.includes('"new-table"')
     const turn = messages.filter((m) => m.role === 'assistant').length
-    return isNewTable ? (goodRun as Exclude<typeof goodRun, Function>)[turn]! : finish('leave', 'Still in use.')
+    return isNewTable ? goodRun[turn]! : finish('leave', 'Still in use.')
   }),
   now: () => today,
 })

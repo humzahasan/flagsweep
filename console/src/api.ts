@@ -41,6 +41,20 @@ export function useApi<T>(path: string | null) {
 type Listener = { onMessage: (message: LiveMessage) => void; onOpen?: () => void }
 const listeners = new Set<Listener>()
 let source: EventSource | null = null
+let retry: ReturnType<typeof setTimeout> | undefined
+
+function connect() {
+  source = new EventSource('/api/live')
+  source.onopen = () => listeners.forEach((each) => each.onOpen?.())
+  source.onmessage = (e) => {
+    const message = JSON.parse(e.data) as LiveMessage
+    listeners.forEach((each) => each.onMessage(message))
+  }
+  // The browser reconnects by itself, but gives up for good when it gets an error page, such as while the server restarts.
+  source.onerror = () => {
+    if (source?.readyState === EventSource.CLOSED) retry = setTimeout(connect, 2000)
+  }
+}
 
 /**
  * Every live event from the server. The browser reconnects by itself and asks for what it missed.
@@ -58,17 +72,11 @@ export function useLive(listener: Listener) {
     }
     listeners.add(mine)
     if (source?.readyState === EventSource.OPEN) mine.onOpen!()
-    if (!source) {
-      source = new EventSource('/api/live')
-      source.onopen = () => listeners.forEach((each) => each.onOpen?.())
-      source.onmessage = (e) => {
-        const message = JSON.parse(e.data) as LiveMessage
-        listeners.forEach((each) => each.onMessage(message))
-      }
-    }
+    if (!source) connect()
     return () => {
       listeners.delete(mine)
       if (listeners.size === 0) {
+        clearTimeout(retry)
         source?.close()
         source = null
       }
