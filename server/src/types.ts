@@ -52,6 +52,9 @@ export type FlagList = {
   removableUnused: string[]
 }
 
+/** The list, plus the flags that a sweep would start a run for now. */
+export type FlagsView = FlagList & { sweepable: string[] }
+
 export type Decision = 'keep_on' | 'keep_off' | 'leave' | 'hand_over' | 'remove_unused'
 
 export type RunState =
@@ -77,8 +80,12 @@ export type Run = {
   rollout: number | null
   state: RunState
   decision: Decision | null
-  /** From the agent, the server (for a stop) or the reviewer (for a rejection). */
+  /** From the agent, or from the server when it stopped the run. */
   reason: string | null
+  /** True when the server ended the run, so the hand-over is not the agent's own decision. */
+  stopped: boolean
+  /** Why a person rejected the diff. */
+  rejectReason: string | null
   age: Age | null
   model: string | null
   agentVersion: string | null
@@ -117,11 +124,16 @@ export type SweepState = 'running' | 'paused' | 'done'
 export type Sweep = {
   id: string
   state: SweepState
+  /** Why it is paused, in words for the person using the console. */
+  note: string | null
   costLimit: number
   cost: number
   counts: Record<RunState, number>
   createdAt: string
 }
+
+/** nextLimit is the cost limit it would have after continuing. It only grows when there is no room for another run. */
+export type SweepStatus = Sweep & { nextLimit: number }
 
 export type Settings = {
   model: string | null

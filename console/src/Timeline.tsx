@@ -8,6 +8,7 @@ const toolLabels: Record<string, string> = {
   propose_change: 'Edited the copy',
   run_typecheck: 'Checked the code',
   finish: 'Finished',
+  remove_entries: 'Removed the entries',
 }
 
 /** The one detail that tells two calls of the same tool apart. */

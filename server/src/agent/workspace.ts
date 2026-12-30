@@ -3,7 +3,7 @@ import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } f
 import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { Config } from '../config.ts'
-import { git, repoRoot } from '../git.ts'
+import { git, headCommit, repoRoot } from '../git.ts'
 
 const skippedFolders = new Set(['node_modules', 'dist', 'build', 'coverage'])
 /** Never copied, so the model can't read them even when a repo has them committed. */
@@ -58,12 +58,8 @@ export class Workspace {
       await git(root, [...identity, 'commit', '-q', '--allow-empty', '--no-verify', '-m', 'Start'], plainGit)
 
       // Added after the commit, so packages are there for the code check but never in the diff.
-      for (const folder of folders) {
-        const packages = join(folder, 'node_modules')
-        if (existsSync(packages)) await symlink(packages, join(root, relative(repoPath, folder), 'node_modules'))
-      }
-      const head = repo ? await git(from, ['rev-parse', 'HEAD']).then((out) => out.trim(), () => null) : null
-      return new Workspace(root, target, copied, head)
+      await linkPackages(repoPath, from, root)
+      return new Workspace(root, target, copied, await headCommit(from))
     } catch (error) {
       await rm(root, { recursive: true, force: true })
       throw error
@@ -101,6 +97,15 @@ export class Workspace {
 
   async dispose(): Promise<void> {
     await rm(this.root, { recursive: true, force: true })
+  }
+}
+
+/** Makes the installed packages available to a copy of the repo, for the code check. */
+export async function linkPackages(repo: string, app: string, copy: string): Promise<void> {
+  for (const folder of foldersBetween(repo, app)) {
+    const packages = join(folder, 'node_modules')
+    const link = join(copy, relative(repo, folder), 'node_modules')
+    if (existsSync(packages) && !existsSync(link)) await symlink(packages, link)
   }
 }
 

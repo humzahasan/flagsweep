@@ -32,7 +32,9 @@ export function parseDiff(diff: string): File[] {
       hunk.push({ kind: 'same', before: before++, after: after++, text: line.slice(1) })
     }
   }
-  return files
+  // The code is what a reviewer has to judge, so it comes before deleted files and the flag file.
+  const rank = (file: File) => (/\.(jsonc?|xml)$/i.test(file.path) ? 2 : file.deleted ? 1 : 0)
+  return files.sort((a, b) => rank(a) - rank(b))
 }
 
 const signs = { add: '+', cut: '−', same: ' ' }

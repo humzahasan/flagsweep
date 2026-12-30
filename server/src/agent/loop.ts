@@ -18,7 +18,6 @@ export type AgentInput = {
   model: ModelClient
   config: Config
   store: Store
-  now: Date
   timeouts?: Timeouts
 }
 
@@ -30,13 +29,13 @@ export const versionOf = (config: Config, model: ModelClient) =>
  * finishes or meets a limit. Every way out of here is a decision, and a limit is a hand-over.
  */
 export async function runAgent(input: AgentInput): Promise<Finish> {
-  const { runId, list, workspace, model, config, store, now } = input
+  const { runId, list, workspace, model, config, store } = input
   const timeouts = input.timeouts ?? defaultTimeouts
   const { steps: maxSteps, runCost } = config.limits
   const flag = list.flags.find((f) => f.name === input.flag)
   if (!flag) return handOver(`"${input.flag}" is no longer in the code or in the flag file.`)
 
-  const tools = new Tools(flag, list, workspace, config, now)
+  const tools = new Tools(flag, list, workspace, config)
   const system = systemPrompt(config.staleDays)
   const messages: Message[] = [{ role: 'user', text: firstMessage(flag.name, list.language) }]
   let steps = 0
@@ -112,7 +111,8 @@ export async function runAgent(input: AgentInput): Promise<Finish> {
   }
 }
 
-export const handOver = (reason: string): Finish => ({ decision: 'hand_over', reason, diff: null, check: null })
+/** Ends a run that the agent didn't end itself. */
+export const handOver = (reason: string): Finish => ({ decision: 'hand_over', reason, diff: null, check: null, stopped: true })
 
 class TimeoutError extends Error {}
 

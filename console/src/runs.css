@@ -11,7 +11,7 @@
 
 .run-detail { padding: 24px 32px 80px; min-width: 0; }
 .run-detail article { max-width: 940px; }
-.run-detail article > header { justify-content: flex-start; }
+.run-detail article > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .run-detail h1 { overflow-wrap: anywhere; }
 .run-detail h1 code { font-weight: 600; }
 .back { display: none; }
@@ -22,6 +22,7 @@
 .check { margin: 0 0 14px; font-size: 14px; }
 .check .tag { margin-left: 0; }
 
+.run-detail .notice { margin: 12px 0 18px; }
 .diff details { border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 10px; }
 .diff summary { display: flex; align-items: center; gap: 4px; padding: 8px 12px; cursor: pointer; overflow-wrap: anywhere; }
 .diff summary::before, .steps > summary::before, .step summary::before { content: '›'; width: 12px; flex: none; color: var(--quiet); transition: rotate 0.12s; }
@@ -78,3 +79,8 @@ summary::-webkit-details-marker { display: none; }
 @media (prefers-reduced-motion: reduce) {
   summary::before { transition: none !important; }
 }
+
+.review { position: sticky; bottom: 0; margin-top: 20px; padding: 14px 0; background: var(--paper); border-top: 1px solid var(--line); }
+.review .notice { margin: 0 0 12px; }
+.review textarea { margin: 6px 0 12px; max-width: 68ch; }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

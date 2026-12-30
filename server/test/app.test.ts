@@ -15,7 +15,7 @@ afterEach(() => stores.splice(0).forEach((s) => s.close()))
 
 test('settings name the model and never hold a key', async () => {
   const response = await open({ githubToken: 'secret-token' }).inject('/api/settings')
-  expect(response.json()).toMatchObject({ model: 'scripted:test', modelProblem: null, canOpenPullRequests: true })
+  expect(response.json()).toMatchObject({ model: 'scripted:test', modelProblem: null })
   expect(response.body).not.toContain('secret-token')
 })
 

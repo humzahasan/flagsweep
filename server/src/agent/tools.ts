@@ -1,6 +1,6 @@
 import { Ajv, type ValidateFunction } from 'ajv'
 import type { Config } from '../config.ts'
-import { listFlags, readerFor } from '../flags/index.ts'
+import { readerFor, scanCode } from '../flags/index.ts'
 import type { ToolSpec } from '../models/client.ts'
 import type { CheckResult, Decision, Flag, FlagList, Site } from '../types.ts'
 import { checkCode, newErrors, type CodeError } from './check.ts'
@@ -73,7 +73,7 @@ export const toolSpecs: ToolSpec[] = [
 const ajv = new Ajv({ allErrors: true, strict: false })
 const validators = new Map<string, ValidateFunction>(toolSpecs.map((t) => [t.name, ajv.compile(t.parameters)]))
 
-export type Finish = { decision: Decision; reason: string; diff: string | null; check: CheckResult | null }
+export type Finish = { decision: Decision; reason: string; diff: string | null; check: CheckResult | null; stopped?: true }
 
 export type ToolResult =
   | { kind: 'ok'; output: string }
@@ -95,7 +95,6 @@ type Edit = { path: string; find: string; replace: string }
 export class Tools {
   private baseline: Promise<CodeError[]> | null = null
   private changed = false
-  private flagFileBefore: string | null = null
   private check: CheckResult | null = null
   /** Places that still read the flag after the last edit. */
   private stillUsed: Site[] = []
@@ -105,7 +104,6 @@ export class Tools {
     private readonly list: FlagList,
     private readonly workspace: Workspace,
     private readonly config: Config,
-    private readonly now: Date,
   ) {}
 
   async call(name: string, input: unknown, signal: AbortSignal): Promise<ToolResult> {
@@ -208,16 +206,12 @@ export class Tools {
     return error(`There is no file ${path}, so nothing was changed.`)
   }
 
-  /** Looks for what still reads the flag, then takes its entry out of the flag file. */
+  /** Takes the flag's entry out of the flag file, and looks for code that still reads the flag. */
   private async updateFlagFile(): Promise<void> {
     const { flagFile, fields } = this.config
-    // A name built at runtime can only be matched while the entry is there, so put it back to look.
-    this.flagFileBefore ??= await this.workspace.read(flagFile)
-    await this.workspace.write(flagFile, this.flagFileBefore)
-    const after = await listFlags({ ...this.config, target: this.workspace.target }, this.now)
-    const sites = after.flags.find((f) => f.name === this.flag.name)?.usage.sites ?? []
-    this.stillUsed = sites.filter((s) => s.how !== 'text')
-    await this.workspace.write(flagFile, readerFor(flagFile).remove(this.flagFileBefore, [this.flag.name], fields))
+    const text = await this.workspace.read(flagFile)
+    await this.workspace.write(flagFile, readerFor(flagFile).remove(text, [this.flag.name], fields))
+    this.stillUsed = readsOf(this.flag.name, { ...this.config, target: this.workspace.target })
   }
 
   private async runTypecheck(signal: AbortSignal): Promise<ToolResult> {
@@ -244,6 +238,9 @@ export class Tools {
     return { kind: 'finish', output: 'The run is over.', finish: { decision, reason, diff: await this.workspace.diff(), check: this.check } }
   }
 }
+
+/** Where the code reads a flag. A name in a comment or a CSS class doesn't count. */
+export const readsOf = (name: string, config: Config): Site[] => scanCode(config).usageOf(name).sites.filter((s) => s.how !== 'text')
 
 function describe(flag: Flag): string {
   const age = flag.age.days === null ? 'age unknown' : `last changed ${flag.age.days} days ago${flag.age.source === 'estimated' ? ' (counted from the date it was added)' : ''}`

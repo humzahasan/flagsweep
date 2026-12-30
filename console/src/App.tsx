@@ -38,8 +38,8 @@ export function App() {
       </header>
       <main>
         {page === 'evals' ? <EvalsPage settings={settings.data} />
-          : page === 'runs' ? <RunsPage id={id ?? null} runs={runs} error={error} reload={reload} />
-          : <FlagsPage settings={settings.data} />}
+          : page === 'runs' ? <RunsPage id={id ?? null} runs={runs} error={error} reload={reload} settings={settings.data} />
+          : <FlagsPage settings={settings.data} runs={runs} />}
       </main>
     </>
   )

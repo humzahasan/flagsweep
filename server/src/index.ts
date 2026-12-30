@@ -17,6 +17,7 @@ const app = createApp({
   model,
   modelProblem: problem,
   githubToken: process.env.GITHUB_TOKEN || null,
+  githubApi: process.env.GITHUB_API_URL || undefined,
 })
 
 const built = `${root}console/dist`

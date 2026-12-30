@@ -1,5 +1,6 @@
-import type { Run } from './api.ts'
+import type { Run, Settings } from './api.ts'
 import { Diff } from './Diff.tsx'
+import { Outcome, Review } from './Review.tsx'
 import { useRun } from './runs.ts'
 import { Timeline } from './Timeline.tsx'
 import { AgeText, decisionLabel, money, Notice, rolloutText, StateBadge } from './ui.tsx'
@@ -11,9 +12,9 @@ const groups: { title: string; states: Run['state'][] }[] = [
   { title: 'Done', states: ['pr_open', 'left', 'rejected'] },
 ]
 
-type Props = { id: string | null; runs: Run[] | null; error: string | null; reload: () => void }
+type Props = { id: string | null; runs: Run[] | null; error: string | null; reload: () => void; settings: Settings | null }
 
-export function RunsPage({ id, runs, error, reload }: Props) {
+export function RunsPage({ id, runs, error, reload, settings }: Props) {
   return (
     <div className={`split ${id ? 'has-detail' : ''}`}>
       <nav className="run-list" aria-label="Runs">
@@ -26,6 +27,8 @@ export function RunsPage({ id, runs, error, reload }: Props) {
         ) : (
           groups.map(({ title, states }) => {
             const mine = runs.filter((r) => states.includes(r.state))
+            // What is working now comes first, then the queue in the order it will start.
+            if (title === 'Working') mine.reverse().sort((a, b) => Number(b.state === 'running') - Number(a.state === 'running'))
             return mine.length > 0 && (
               <section key={title}>
                 <h2>{title} <span className="quiet">{mine.length}</span></h2>
@@ -36,7 +39,7 @@ export function RunsPage({ id, runs, error, reload }: Props) {
         )}
       </nav>
       <div className="run-detail">
-        {id ? <Detail key={id} id={id} /> : runs && runs.length > 0 && <p className="quiet pad">Pick a run to see its steps and its diff.</p>}
+        {id ? <Detail key={id} id={id} settings={settings} /> : runs && runs.length > 0 && <p className="quiet pad">Pick a run to see its steps and its diff.</p>}
       </div>
     </div>
   )
@@ -48,13 +51,20 @@ function Item({ run, open }: { run: Run; open: boolean }) {
       <a href={`#/runs/${run.id}`} aria-current={open ? 'true' : undefined}>
         <code>{run.flag}</code>
         <StateBadge state={run.state} />
-        <span className="quiet small">{run.decision && run.state !== 'left' && run.state !== 'handed' ? decisionLabel[run.decision] : run.reason ?? `Step ${run.steps}`}</span>
+        <span className="quiet small">{summary(run)}</span>
       </a>
     </li>
   )
 }
 
-function Detail({ id }: { id: string }) {
+function summary(run: Run) {
+  if (run.state === 'queued') return 'Waiting to start'
+  if (run.state === 'running') return run.kind === 'unused' ? 'Checking the code' : `Step ${run.steps + 1}`
+  if (run.state === 'left' || run.state === 'handed') return run.reason
+  return run.decision && decisionLabel[run.decision]
+}
+
+function Detail({ id, settings }: { id: string; settings: Settings | null }) {
   const { run, events, error, reload } = useRun(id)
   if (!run) {
     return error
@@ -78,16 +88,18 @@ function Detail({ id }: { id: string }) {
       </dl>
       {run.decision && (
         <section className="decision">
-          <h2>{decisionLabel[run.decision]}</h2>
+          <h2>{run.stopped ? 'Stopped, and handed over to you' : decisionLabel[run.decision]}</h2>
           <p>{run.reason}</p>
         </section>
       )}
+      <Outcome run={run} />
       {removal && run.check && <Check check={run.check} />}
       {run.diff && <Diff diff={run.diff} />}
       <details className="steps" open={!run.diff}>
         <summary><h2>Steps</h2></summary>
         <Timeline run={run} events={events} />
       </details>
+      {run.state === 'review' && run.kind !== 'eval' && <Review run={run} settings={settings} onDone={reload} />}
     </article>
   )
 }

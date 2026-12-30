@@ -8,7 +8,7 @@ import { createApp, type Deps } from '../src/app.ts'
 import type { Config } from '../src/config.ts'
 import { scriptedModel, type Script, type ScriptStep } from '../src/models/scripted.ts'
 import { Store } from '../src/store.ts'
-import type { Decision, Run, RunDetail, RunState } from '../src/types.ts'
+import type { Decision, Run, RunDetail, RunState, SweepStatus } from '../src/types.ts'
 
 export const today = new Date('2026-06-01T12:00:00Z')
 export const daysAgo = (days: number) => new Date(today.getTime() - days * 86_400_000).toISOString().slice(0, 10)
@@ -158,4 +158,13 @@ export async function runFlag(app: FastifyInstance, flag: string): Promise<RunDe
   const response = await post(app, '/api/runs', { flag })
   if (response.statusCode !== 201) throw new Error(response.body)
   return settled(app, response.json<Run>().id)
+}
+
+/** Waits until the sweep is done or paused, and its last runs have ended. */
+export async function sweepEnded(app: FastifyInstance): Promise<SweepStatus> {
+  while (true) {
+    const sweep = await get<SweepStatus>(app, '/api/sweep')
+    if (sweep.state !== 'running' && sweep.counts.running === 0) return sweep
+    await new Promise((done) => setTimeout(done, 10))
+  }
 }

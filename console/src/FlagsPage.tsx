@@ -1,6 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react'
-import { useApi, type Flag, type FlagList, type Group, type Settings, type Site } from './api.ts'
-import { AgeText, Notice, rolloutText } from './ui.tsx'
+import { api, useApi, type Flag, type FlagsView, type Group, type Run, type Settings, type Site } from './api.ts'
+import { Sweep } from './Sweep.tsx'
+import { AgeText, Notice, rolloutText, StateBadge } from './ui.tsx'
 import './flags.css'
 
 const groups: { id: Group; label: string }[] = [
@@ -11,8 +12,10 @@ const groups: { id: Group; label: string }[] = [
 ]
 const groupLabel = Object.fromEntries(groups.map((g) => [g.id, g.label])) as Record<Group, string>
 
-export function FlagsPage(_props: { settings: Settings | null }) {
-  const { data, error, reload } = useApi<FlagList>('/flags')
+type Props = { settings: Settings | null; runs: Run[] | null }
+
+export function FlagsPage({ settings, runs }: Props) {
+  const { data, error, reload } = useApi<FlagsView>('/flags')
   return (
     <div className="page flags">
       <header>
@@ -20,7 +23,6 @@ export function FlagsPage(_props: { settings: Settings | null }) {
           <h1>Flags</h1>
           {data && <p className="quiet small">Target <code>{data.target}</code>, flag file <code>{data.flagFile}</code></p>}
         </div>
-        <div className="flag-actions" />
       </header>
       {error && (
         <Notice tone="bad" title="The flags couldn’t be read">
@@ -28,14 +30,27 @@ export function FlagsPage(_props: { settings: Settings | null }) {
           <button onClick={() => void reload()}>Try again</button>
         </Notice>
       )}
-      {data ? <Flags list={data} /> : !error && <p className="quiet flags-loading" role="status">Reading the flag file and the code…</p>}
+      {data && settings && <Sweep list={data} settings={settings} reloadFlags={reload} />}
+      {data ? <Flags list={data} settings={settings} runs={runs} /> : !error && <p className="quiet flags-loading" role="status">Reading the flag file and the code…</p>}
     </div>
   )
 }
 
-function Flags({ list }: { list: FlagList }) {
+function Flags({ list, settings, runs }: Props & { list: FlagsView }) {
   const [group, setGroup] = useState<Group | null>(null)
   const [search, setSearch] = useState('')
+  const [problem, setProblem] = useState<string | null>(null)
+
+  /** Starts a run and opens it. */
+  async function start(path: string, body: object) {
+    setProblem(null)
+    try {
+      const run = await api<Run>(path, body)
+      location.hash = `#/runs/${run.id}`
+    } catch (e) {
+      setProblem((e as Error).message)
+    }
+  }
 
   if (!list.flags.length) {
     return (
@@ -52,9 +67,37 @@ function Flags({ list }: { list: FlagList }) {
     .filter((f) => (!group || f.group === group) && [f.name, f.reason, ...f.usage.sites.map((s) => s.file)].some((text) => text.toLowerCase().includes(words)))
     .sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name))
 
+  // The list is newest first, so the first run found for a flag is its latest.
+  const latest = (match: (run: Run) => boolean) => runs?.find(match)
+  const unusedRun = latest((r) => r.kind === 'unused' && ['queued', 'running', 'review'].includes(r.state))
+  const old = list.removableUnused.length
+  const actions = (flag: Flag) => {
+    const run = latest((r) => r.kind === 'agent' && r.flag === flag.name)
+    const open = run && ['queued', 'running', 'review'].includes(run.state)
+    return (
+      <>
+        {run && <a href={`#/runs/${run.id}`} aria-label={`Open the latest run for ${flag.name}`}><StateBadge state={run.state} /></a>}
+        {!open && (
+          <button className="link small" disabled={!settings?.model} onClick={() => void start('/runs', { flag: flag.name })}
+            aria-label={`${run ? 'Run again' : 'Start run'} for ${flag.name}`}>
+            {run ? 'Run again' : 'Start run'}
+          </button>
+        )}
+      </>
+    )
+  }
+
   return (
     <>
       <p className="flags-summary">{summary(list, count)}</p>
+      {problem && <Notice tone="bad" title="The run didn’t start">{problem}</Notice>}
+      {old > 0 && (
+        <p className="flags-unused">
+          {unusedRun
+            ? <a href={`#/runs/${unusedRun.id}`}>Open the diff that removes {unusedRun.flag}</a>
+            : <button onClick={() => void start('/runs/unused', {})}>Prepare one diff that removes {old === 1 ? 'the old unused entry' : `all ${old} old unused entries`}</button>}
+        </p>
+      )}
       <div className="flags-tools">
         <div className="flags-filters" role="group" aria-label="Show">
           {[{ id: null, label: 'All' }, ...groups].map((g) => (
@@ -68,10 +111,10 @@ function Flags({ list }: { list: FlagList }) {
       {shown.length ? (
         <table>
           <thead>
-            <tr><th>Flag</th><th>Rollout</th><th>Age</th><th>Why</th><th>Used in</th></tr>
+            <tr><th>Flag</th><th>Rollout</th><th>Age</th><th>Why</th><th>Used in</th><th>Run</th></tr>
           </thead>
           <tbody>
-            {shown.map((flag) => <FlagRow key={flag.name} flag={flag} showGroup={!group} />)}
+            {shown.map((flag) => <FlagRow key={flag.name} flag={flag} showGroup={!group} actions={actions} />)}
           </tbody>
         </table>
       ) : (
@@ -83,15 +126,13 @@ function Flags({ list }: { list: FlagList }) {
   )
 }
 
-function summary(list: FlagList, count: (id: Group) => number) {
+function summary(list: FlagsView, count: (id: Group) => number) {
   const are = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
   const total = are(list.flags.length, 'flag', 'flags')
-  const old = list.removableUnused.length
   return `${total}: ${count('run')} ready for a run, ${count('unused')} unused, ${are(count('person'), 'needs', 'need')} a person and ${are(count('stay'), 'is', 'are')} staying.`
-    + (old ? ` ${are(old, 'unused entry is', 'unused entries are')} ${list.staleDays} or more days old, so ${old === 1 ? 'it' : 'they'} can be removed.` : '')
 }
 
-export function FlagRow({ flag, showGroup, actions }: { flag: Flag; showGroup: boolean; actions?: (flag: Flag) => ReactNode }) {
+function FlagRow({ flag, showGroup, actions }: { flag: Flag; showGroup: boolean; actions: (flag: Flag) => ReactNode }) {
   return (
     <tr>
       <td className="flag-name">
@@ -102,7 +143,7 @@ export function FlagRow({ flag, showGroup, actions }: { flag: Flag; showGroup: b
       <td className="flag-age"><AgeText age={flag.age} /></td>
       <td className="flag-reason">{flag.reason}</td>
       <td className="flag-sites"><Sites sites={flag.usage.sites} /></td>
-      {actions && <td className="flag-row-actions">{actions(flag)}</td>}
+      <td className="flag-row-actions">{actions(flag)}</td>
     </tr>
   )
 }

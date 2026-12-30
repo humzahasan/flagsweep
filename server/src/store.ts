@@ -7,6 +7,7 @@ const schema = `
 CREATE TABLE IF NOT EXISTS sweeps (
   id         TEXT PRIMARY KEY,
   state      TEXT NOT NULL,
+  note       TEXT,
   cost_limit REAL NOT NULL,
   created_at TEXT NOT NULL
 );
@@ -19,6 +20,8 @@ CREATE TABLE IF NOT EXISTS runs (
   state         TEXT NOT NULL,
   decision      TEXT,
   reason        TEXT,
+  stopped       INTEGER NOT NULL DEFAULT 0,
+  reject_reason TEXT,
   age           TEXT,
   model         TEXT,
   agent_version TEXT,
@@ -72,6 +75,8 @@ const toRun = (r: Row): Run => ({
   state: r.state as RunState,
   decision: r.decision as Run['decision'],
   reason: r.reason as string | null,
+  stopped: r.stopped === 1,
+  rejectReason: r.reject_reason as string | null,
   age: parse<Run['age']>(r.age),
   model: r.model as string | null,
   agentVersion: r.agent_version as string | null,
@@ -106,6 +111,8 @@ const columns: Partial<Record<keyof Run, string>> = {
   state: 'state',
   decision: 'decision',
   reason: 'reason',
+  stopped: 'stopped',
+  rejectReason: 'reject_reason',
   age: 'age',
   model: 'model',
   agentVersion: 'agent_version',
@@ -167,7 +174,7 @@ export class Store {
   updateRun(id: string, change: Partial<Run>): Run {
     const keys = (Object.keys(change) as (keyof Run)[]).filter((k) => columns[k])
     if (keys.length) {
-      const values = keys.map((k) => (k === 'age' || k === 'check' ? json(change[k]) : change[k]))
+      const values = keys.map((k) => (k === 'age' || k === 'check' ? json(change[k]) : k === 'stopped' ? Number(change[k]) : change[k]))
       this.db
         .prepare(`UPDATE runs SET ${keys.map((k) => `${columns[k]} = ?`).join(', ')} WHERE id = ?`)
         .run(...values, id)
@@ -188,7 +195,7 @@ export class Store {
       return true
     })()
     if (!moved) return null
-    this.addEvent(id, { kind: 'state', name: to, output: change.reason ?? null })
+    this.addEvent(id, { kind: 'state', name: to, output: change.rejectReason ?? change.reason ?? null })
     return this.run(id)!
   }
 
@@ -230,7 +237,7 @@ export class Store {
 
   createSweep(costLimit: number): Sweep {
     const id = randomUUID().slice(0, 8)
-    this.db.prepare(`INSERT INTO sweeps VALUES (?, 'running', ?, ?)`).run(id, costLimit, now())
+    this.db.prepare(`INSERT INTO sweeps (id, state, cost_limit, created_at) VALUES (?, 'running', ?, ?)`).run(id, costLimit, now())
     return this.sweep(id)!
   }
 
@@ -249,6 +256,7 @@ export class Store {
     return {
       id,
       state: row.state as SweepState,
+      note: row.note as string | null,
       costLimit: row.cost_limit as number,
       cost,
       counts,
@@ -261,9 +269,10 @@ export class Store {
     return row ? this.sweep(row.id as string) : null
   }
 
-  updateSweep(id: string, change: { state?: SweepState; costLimit?: number }): Sweep {
-    if (change.state) this.db.prepare('UPDATE sweeps SET state = ? WHERE id = ?').run(change.state, id)
-    if (change.costLimit) this.db.prepare('UPDATE sweeps SET cost_limit = ? WHERE id = ?').run(change.costLimit, id)
+  updateSweep(id: string, change: { state: SweepState; note: string | null; costLimit?: number }): Sweep {
+    this.db
+      .prepare('UPDATE sweeps SET state = ?, note = ?, cost_limit = coalesce(?, cost_limit) WHERE id = ?')
+      .run(change.state, change.note, change.costLimit ?? null, id)
     return this.sweep(id)!
   }
 
