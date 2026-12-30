@@ -91,6 +91,13 @@ export class Workspace {
     this.paths.delete(path)
   }
 
+  /** Puts these files back as they were at the start, deleted ones too. */
+  async undo(paths: Iterable<string>): Promise<void> {
+    const files = [...paths]
+    await git(this.target, [...identity, 'checkout', '-q', 'HEAD', '--', ...files], plainGit)
+    for (const file of files) this.paths.add(file)
+  }
+
   diff(): Promise<string> {
     return git(this.root, [...identity, 'diff', '--no-color', '--no-ext-diff', 'HEAD'], plainGit)
   }

@@ -52,8 +52,10 @@ npm run dev
 
 Open http://localhost:5310. The flag list and the unused-entries diff work without a model. Runs, sweeps and evals need one:
 
-1. In `.env`, set `GEMINI_API_KEY`. The default model is Gemini Helium.
+1. In `.env`, set `GEMINI_API_KEY`. The default model is Gemini 3.5 Flash-Lite.
 2. Restart the server. If something is missing, the console says what.
+
+Flash-Lite is the default because it is the one that works on a free key. In December 2026 a free key ran out after about 450 calls in a day, which is around 55 runs. The same key allowed Gemini Helium 20 calls a day, about two runs. When Google asks for a short wait, the run waits and goes on. When the day's calls are used up, the run is handed over and says when to start again.
 
 To use another model, set `FLAGSWEEP_MODEL` in `.env` as `provider:model`, with the key for that provider. The provider is `gemini`, `openai` or `anthropic`. A server that follows the OpenAI format works too, with `OPENAI_BASE_URL`. Then add the model's price to `prices` in `flagsweep.config.json`, in dollars for one million tokens. The cost limit needs it, so check the prices there against your provider's from time to time.
 
@@ -86,6 +88,15 @@ Entries that the code never mentions come out as one diff, also without a model 
 
 Twelve cases, two for each situation in the table: one easy, one hard. Each case runs three times on a frozen copy of the sample app, and plain code scores the result. The Evals page compares two agent versions and lists what got worse first. An agent version is a short code that changes whenever the prompt, the tools or the model changes.
 
+One set of evals makes about 300 model calls. These are the results with Gemini 3.5 Flash-Lite on 30 December 2026:
+
+| Agent | Passed | What stood out |
+|---|---|---|
+| First version | 23 of 36 | Removed a kill switch that only a comment marks, in 3 of 3 tries |
+| Second version, with a clearer prompt | 15 of 19, then the free key ran out | Left that kill switch alone, in 2 of 2 tries |
+
+On the same 19 tries, the first version passed 13. The prompt was changed after seeing the first version fail, on these same cases, so expect less on code it hasn't seen. In one try the second version kept the wrong code, was refused, and changed only its answer. The server now undoes the edits when that happens. The version with that change has not had live evals yet.
+
 ## How it is built
 
 - `server/`: Fastify, SQLite and a hand-written agent loop, in TypeScript. Every model and tool call is saved with its tokens and time.
@@ -109,6 +120,7 @@ The tests use a scripted model, so they need no key and cost nothing. The browse
 ## Known limits
 
 - The server can only protect a kill switch that the flag file marks as permanent. One that is only marked in a comment depends on the model noticing it, and then on you.
+- The server checks which branch the agent says it kept, not whether the code matches. Read the diff.
 - JavaScript has no types, so its code check is lighter. The review screen says so on every JavaScript diff.
 - FlagSweep follows a flag's name through constants, enums, renamed functions, and your own hooks and components. It can't follow a name that comes from a server, so with one of those in the code it offers no unused entries for removal.
 - FlagSweep sees one repo. If another app reads the same flag file, an entry can look unused when it isn't.

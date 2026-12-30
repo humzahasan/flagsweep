@@ -59,7 +59,7 @@ export const toolSpecs: ToolSpec[] = [
   },
   {
     name: 'finish',
-    description: 'Ends the run with your decision. keep_on and keep_off need an edited copy that passed run_typecheck. leave and hand_over drop any edits.',
+    description: 'Ends the run with your decision. keep_on and keep_off need an edited copy that passed run_typecheck. leave and hand_over drop any edits. A decision for the wrong branch undoes them.',
     parameters: object(
       {
         decision: { type: 'string', enum: ['keep_on', 'keep_off', 'leave', 'hand_over'] },
@@ -215,6 +215,13 @@ export class Tools {
     this.stillUsed = readsOf(this.flag.name, { ...this.config, target: this.workspace.target })
   }
 
+  private async undoEdits(): Promise<void> {
+    await this.workspace.undo([...this.changed, this.config.flagFile])
+    this.changed.clear()
+    this.check = null
+    this.stillUsed = []
+  }
+
   private async runTypecheck(signal: AbortSignal): Promise<ToolResult> {
     if (!this.changed.size) return error('There is nothing to check yet. Use propose_change first.')
     const errors = newErrors(await this.baseline!, await checkCode(this.workspace.target, this.config.source, signal))
@@ -228,8 +235,15 @@ export class Tools {
     if (decision === 'leave' || decision === 'hand_over') {
       return { kind: 'finish', output: 'The run is over.', finish: { decision, reason, diff: null, check: null } }
     }
-    const refusal = mayRemove(this.flag, this.config.staleDays) ?? rightBranch(this.flag, decision)
+    const refusal = mayRemove(this.flag, this.config.staleDays)
     if (refusal) return refuse(refusal)
+    const wrong = rightBranch(this.flag, decision)
+    if (wrong) {
+      if (!this.changed.size) return refuse(wrong)
+      // Otherwise the agent could change only its answer, and the wrong code would reach the reviewer.
+      await this.undoEdits()
+      return refuse({ ...wrong, message: `${wrong.message} Your edits have been undone, because they kept the other code. Read the files again and start over.` })
+    }
     if (!this.changed.size) return refuse({ rule: 'not-checked', message: 'Nothing has changed yet. Remove the flag with propose_change first.' })
     if (this.stillUsed.length) {
       return refuse({

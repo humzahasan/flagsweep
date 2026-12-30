@@ -19,11 +19,23 @@ describe('what the server refuses', () => {
     expect(run).toMatchObject({ state: 'left', decision: 'leave', diff: null })
   })
 
-  test('keeping the branch that users do not see', async () => {
-    const { app } = start({ script: [...goodRun.slice(0, 5), finish('keep_off'), finish('keep_on')] })
+  test('keeping the branch that users do not see, and it takes more than another answer to go on', async () => {
+    const removal = goodRun.slice(3, 5)
+    const { app } = start({ script: [...goodRun.slice(0, 5), finish('keep_off'), finish('keep_on'), ...removal, finish('keep_on')] })
     const { run, events } = await runFlag(app, 'new-table')
-    expect(events.find((e) => e.kind === 'refusal')).toMatchObject({ name: 'finish', output: { rule: 'wrong-branch' } })
+    const refusals = events.filter((e) => e.kind === 'refusal').map((e) => e.output as { rule: string; message: string })
+    expect(refusals.map((r) => r.rule)).toEqual(['wrong-branch', 'not-checked'])
+    expect(refusals[0]!.message).toContain('Your edits have been undone')
+    // The same edits fit again, so the files are back as they were.
+    expect(events.filter((e) => e.name === 'propose_change').map((e) => e.error)).toEqual([null, null])
     expect(run).toMatchObject({ state: 'review', decision: 'keep_on' })
+  })
+
+  test('a decision for the wrong branch before any edit says nothing about undone edits', async () => {
+    const { events } = await runFlag(start({ script: [finish('keep_off'), finish('hand_over')] }).app, 'new-table')
+    const refusal = events.find((e) => e.kind === 'refusal')!.output as { rule: string; message: string }
+    expect(refusal.rule).toBe('wrong-branch')
+    expect(refusal.message).not.toContain('undone')
   })
 
   test('finishing while the code still reads the flag, or before the check passes', async () => {
