@@ -120,7 +120,7 @@ npm run test:browser
 npm run typecheck
 ```
 
-The tests use a scripted model, so they need no key and cost nothing. The browser test needs Chromium once: `npx playwright install chromium`.
+The tests use a scripted model, so they need no key and cost nothing. The browser test needs Chromium once: `npx playwright install chromium`. GitHub runs all of them, and builds the console and the sample app, on every pull request.
 
 ## Known limits
 
