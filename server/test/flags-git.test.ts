@@ -51,6 +51,20 @@ async function ages(target: string, over: Partial<Config> = {}) {
   return Object.fromEntries(response.json<FlagList>().flags.map((f) => [f.name, f.age]))
 }
 
+test('ages come from a settings file that holds plain values, too', async () => {
+  const settings = (features: object, more = {}) => JSON.stringify({ env: 'production', ...more, features }, null, 2)
+  const { app } = repo([
+    ['2026-01-01', settings({ same: true, changed: false })],
+    ['2026-09-22', settings({ same: true, changed: true })],
+    // Another setting changes here, so no age moves.
+    ['2026-12-01', settings({ same: true, changed: true }, { url: '/in' })],
+  ])
+  expect(await ages(app, { fields: { name: 'key', rollout: 'rollout', flags: 'features' } })).toEqual({
+    same: { days: 364, source: 'at-least' },
+    changed: { days: 100, source: 'git' },
+  })
+})
+
 const file = (...flags: object[]) => JSON.stringify({ flags }, null, 2)
 
 test('the last commit that changed the rollout, or added the entry, gives the age', async () => {
@@ -66,9 +80,9 @@ test('the last commit that changed the rollout, or added the entry, gives the ag
     changed: { days: 100, source: 'git' },
     flapped: { days: 100, source: 'git' },
     added: { days: 100, source: 'git' },
-    // There since the oldest commit with the same rollout, so git says nothing.
-    same: { days: 729, source: 'estimated' },
-    'no-added-date': { days: null, source: 'none' },
+    // The same in every version, so it has been like this for at least as long as the oldest one.
+    same: { days: 364, source: 'at-least' },
+    'no-added-date': { days: 364, source: 'at-least' },
     dated: { days: 10, source: 'file' },
   })
 })
@@ -79,7 +93,7 @@ test('a change that is not committed yet is new today', async () => {
   expect(await ages(app)).toEqual({ a: { days: 0, source: 'git' }, b: { days: 0, source: 'git' } })
 })
 
-test('a shallow clone knows nothing about entries in its oldest commit', async () => {
+test('entries in the oldest commit are at least that old, also in a shallow clone', async () => {
   const { root } = repo([
     ['2026-01-01', file({ key: 'a', rollout: 0 })],
     ['2026-09-22', file({ key: 'a', rollout: 100, createdAt: '2026-01-01' })],
@@ -87,7 +101,10 @@ test('a shallow clone knows nothing about entries in its oldest commit', async (
   ])
   const clone = folder()
   git(clone, ['clone', '-q', '--depth', '2', pathToFileURL(root).href, '.'])
-  expect(await ages(join(clone, 'app'))).toEqual({ a: { days: 364, source: 'estimated' }, b: { days: 10, source: 'git' } })
+  expect(await ages(join(clone, 'app'))).toEqual({ a: { days: 100, source: 'at-least' }, b: { days: 10, source: 'git' } })
+  // 10 days proves nothing, so then the date it was added counts.
+  git(clone, ['fetch', '-q', '--depth', '1'])
+  expect(await ages(join(clone, 'app'))).toEqual({ a: { days: 364, source: 'estimated' }, b: { days: null, source: 'none' } })
 })
 
 test('history works for XML, past a version that could not be read', async () => {
@@ -99,7 +116,7 @@ test('history works for XML, past a version that could not be read', async () =>
 test('history starts again when the flag file was deleted and made new', async () => {
   const flags = file({ key: 'a', rollout: 100 })
   const { app } = repo([['2026-01-01', file({ key: 'a', rollout: 0 })], ['2026-03-01', null], ['2026-09-22', flags]])
-  expect(await ages(app)).toEqual({ a: { days: null, source: 'none' } })
+  expect(await ages(app)).toEqual({ a: { days: 100, source: 'at-least' } })
 })
 
 test('a flag file that git does not track has no git age', async () => {

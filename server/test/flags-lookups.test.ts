@@ -29,6 +29,18 @@ describe('a name that the code puts together is never offered as unused', () => 
     expect(list.removableUnused).toEqual(['new-table', 'gone'])
   })
 
+  test('a nameless function in "src/index" goes by the name of its package', async () => {
+    const files = {
+      'src/packages/gate/src/index.jsx': "import { useFlag } from '../../../useFlag.js'\nexport default ({ flag, children }) => (useFlag(flag) ? children : null)",
+      'src/A.jsx': "import Shown from '@our/gate'\nexport const A = () => <Shown flag=\"new-table\">Hi</Shown>",
+      // Nothing to do with it, in spite of the name.
+      'src/B.jsx': 'export const B = ({ src, load }) => load(src)',
+    }
+    const list = await flagsIn(files)
+    expect(list.flag('new-table')).toMatchObject({ usage: { kind: 'direct', sites: [{ file: 'src/A.jsx', how: 'call' }] } })
+    expect(list.removableUnused).toEqual(['export-csv', 'gone'])
+  })
+
   test.each([
     ['a value from a server', `${use}export const A = ({ item }) => useFlag(item.flag)`, 'src/A.jsx:2'],
     ['a name that is changed on the way', `${use}export const A = () => useFlag(['EXPORT', 'CSV'].join('-').toLowerCase())`, 'src/A.jsx:2'],
@@ -43,6 +55,17 @@ describe('a name that the code puts together is never offered as unused', () => 
       group: 'unused',
       reason: `The code never mentions it, but ${place} looks up a flag by a name that can’t be worked out, so it may still be used.`,
     })
+  })
+
+  test.each(['src/A.test.jsx', 'src/__tests__/A.jsx', 'src/test/A.jsx', 'src/__mocks__/useFlag.js'])('but a lookup in a test (%s) hides no read, and a name written there still counts', async (path) => {
+    const list = await flagsIn({ [path]: `import { useFlag } from 'x'\nmock(useFlag).as((name) => name === 'export-csv' || useFlag(name))` })
+    expect(list.flag('export-csv')).toMatchObject({ group: 'run', usage: { kind: 'direct', sites: [{ line: 2, how: 'string' }] } })
+    expect(list.removableUnused).toEqual(['new-table', 'gone'])
+  })
+
+  test('a flag that only a test asks for is not missing from the flag file', async () => {
+    const list = await flagsIn({ 'src/A.test.jsx': `${use}useFlag('made-up')` })
+    expect(list.flag('made-up')).toBeUndefined()
   })
 
   test('with such a lookup, a name that is written anywhere as a string may be the one', async () => {
@@ -88,6 +111,51 @@ describe('names kept in one place', () => {
     expect(list.flag('new-table')).toMatchObject({ group: 'run', usage: { kind: 'direct' } })
     expect(list.flag('ghost')).toMatchObject({ inFile: false, group: 'run' })
     expect(list.removableUnused).toEqual(['export-csv', 'gone'])
+  })
+})
+
+describe('a value that only shares its name with the flag function', () => {
+  const reader = "import file from '../flags.json'\nexport const isEnabled = (name) => file.flags.some((f) => f.key === name && f.rollout === 100)\n"
+  const asks = "import { isEnabled } from './config.js'\n"
+  const listed = async (files: Record<string, string>) => {
+    const { app: server } = start({
+      git: true,
+      config: { flagFunctions: ['isEnabled'] },
+      files: { 'flags.json': JSON.stringify({ flags: old('new-table', 'export-csv', 'gone') }), 'src/config.js': reader, ...files },
+    })
+    const view = await get<FlagsView>(server, '/api/flags')
+    return { ...view, flag: (name: string) => view.flags.find((f) => f.name === name) }
+  }
+
+  test.each([
+    ['a prop that is only tested', "export const B = ({ isEnabled, label }) => (isEnabled ? <b>{label}</b> : null)\nexport const C = (props) => !props.isEnabled && 1"],
+    ['a result under a name that nothing calls', "import { useSetting, useQuery } from 'some-settings'\nexport function useB() {\n  const isEnabled = useSetting('b')\n  return useQuery({ enabled: isEnabled })\n}\nexport const C = ({ enabled, x }) => x.set(enabled)"],
+    ['a value with a type', 'export const row = (isEnabled: boolean) => ({ enabled: isEnabled })\nexport const C = ({ enabled, x }: any) => enabled(x)'],
+    ['a flag that was read into it', "import * as config from './config.js'\nexport function row() {\n  const isEnabled = config.isEnabled('new-table')\n  return { enabled: isEnabled }\n}\nexport const C = ({ enabled, x }) => enabled(x)"],
+  ])('%s is not followed', async (_, code) => {
+    const list = await listed({ 'src/A.jsx': `${asks}export const A = () => isEnabled('new-table') && 1`, 'src/B.tsx': code })
+    expect(list.flag('gone')).toMatchObject({ reason: expect.not.stringContaining('can’t be worked out') })
+    expect(list.removableUnused).toEqual(['export-csv', 'gone'])
+  })
+
+  test.each([
+    ['a prop that is tested and then called', 'export const B = ({ isEnabled, x }) => isEnabled && isEnabled(`export-${x}`)'],
+    ['a prop that is handed on under another name', 'export const wrap = ({ isEnabled }) => ({ on: isEnabled })\nexport const B = ({ on, x }) => on(`export-${x}`)'],
+    ['a function that is only there sometimes', "import * as config from './config.js'\nexport const wrap = (ready) => {\n  const isEnabled = ready ? config.isEnabled : false\n  return { on: isEnabled }\n}\nexport const B = ({ on, x }) => on(`export-${x}`)"],
+    ['a function after a condition', "import * as config from './config.js'\nexport const wrap = (ready) => {\n  const isEnabled = ready && config.isEnabled\n  return { on: isEnabled }\n}\nexport const B = ({ on, x }) => on(`export-${x}`)"],
+    ['a function with a type', 'export const wrap = (isEnabled: (name: string) => boolean) => ({ on: isEnabled })\nexport const B = ({ on, x }: any) => on(`export-${x}`)'],
+    ['a function with a loose type', 'export const wrap = (isEnabled: Function) => ({ on: isEnabled })\nexport const B = ({ on, x }: any) => on(`export-${x}`)'],
+  ])('%s is still followed', async (_, code) => {
+    const list = await listed({ 'src/A.jsx': `${asks}export const A = () => isEnabled('new-table') && 1`, 'src/B.tsx': code })
+    expect(list.flag('export-csv')).toMatchObject({ group: 'run', usage: { kind: 'dynamic' } })
+    expect(list.removableUnused).not.toContain('export-csv')
+  })
+
+  test('a function that is handed on again as a prop stops every unused removal', async () => {
+    const code = 'export const wrap = ({ isEnabled }) => ({ on: isEnabled })\nexport const B = ({ on }) => <C check={on} />\nexport const C = ({ check, x }) => check(`export-${x}`)'
+    const list = await listed({ 'src/A.jsx': `${asks}export const A = () => isEnabled('new-table') && 1`, 'src/B.tsx': code })
+    expect(list.flag('gone')).toMatchObject({ reason: expect.stringContaining('src/B.tsx:2 looks up a flag by a name that can’t be worked out') })
+    expect(list.removableUnused).toEqual([])
   })
 })
 

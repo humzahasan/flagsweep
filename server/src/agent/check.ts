@@ -11,7 +11,7 @@ export type CodeError = { key: string; text: string }
 export async function checkCode(target: string, source: string[], signal?: AbortSignal): Promise<CodeError[]> {
   const { stdout } = await run(process.execPath, ['--no-warnings', worker, target, ...source], {
     signal,
-    maxBuffer: 64 * 1024 * 1024,
+    maxBuffer: 512 * 1024 * 1024,
   })
   return JSON.parse(stdout) as CodeError[]
 }

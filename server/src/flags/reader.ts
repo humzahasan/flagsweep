@@ -1,6 +1,6 @@
 import { extname } from 'node:path'
 import { DomUtils, parseDocument } from 'htmlparser2'
-import { parseTree, type Node, type ParseError } from 'jsonc-parser'
+import { findNodeAtLocation, parseTree, type Node, type ParseError } from 'jsonc-parser'
 import { UserError } from '../errors.ts'
 import type { FieldMap } from '../config.ts'
 import type { FlagRecord } from '../types.ts'
@@ -73,24 +73,43 @@ function jsonEntries(text: string, fields: FieldMap): Entry[] {
     const at = errors[0]
     throw new UserError(`The flag file is not valid JSON.${at ? ` Line ${lineOf(text, at.offset + skip)} has a mistake.` : ''} Fix it and try again.`)
   }
-  const properties = root.type === 'object' ? root.children!.map((p) => ({ node: p, key: p.children![0]!.value as string, value: p.children![1]! })) : []
-  const lists = properties.filter((p) => p.value.type === 'array' && p.value.children!.every((c) => c.type === 'object'))
-  const keyed = properties.filter((p) => !p.key.startsWith('$'))
-
-  let found: { node: Node; value: Node; key?: string }[]
-  if (root.type === 'array') found = root.children!.map((node) => ({ node, value: node }))
-  else if (lists.length === 1) found = lists[0]!.value.children!.map((node) => ({ node, value: node }))
-  else if (root.type === 'object' && keyed.every((p) => p.value.type === 'object')) found = keyed
-  else throw new UserError('The flag file needs to be a list of flags, an object with one list, or an object keyed by flag name.')
-
-  return found.map(({ node, value, key }) => {
+  return entryNodes(root, fields.flags).map(({ node, value, key }) => {
+    const span = { start: node.offset + skip, end: node.offset + skip + node.length }
+    // "my-flag": true, with the rollout as its only value.
+    if (key !== undefined && value.type !== 'object') return { values: { name: key, rollout: plainValue(value) }, ...span }
     if (value.type !== 'object') throw new UserError(`Line ${lineOf(text, value.offset + skip)} of the flag file is not a flag entry. Each entry needs to be an object.`)
     const own = new Map(value.children!.map((p) => [p.children![0]!.value as string, plainValue(p.children![1]!)]))
     const values: Entry['values'] = {}
     for (const [field, label] of Object.entries(fields)) values[field as keyof FieldMap] = own.get(label)
     values.name ??= key
-    return { values, start: node.offset + skip, end: node.offset + skip + node.length }
+    return { values, ...span }
   })
+}
+
+type EntryNode = { node: Node; value: Node; key?: string }
+
+function entryNodes(root: Node, place: string | undefined): EntryNode[] {
+  const listed = (list: Node): EntryNode[] => list.children!.map((node) => ({ node, value: node }))
+  const keyed = (object: Node) =>
+    object.children!.map((p) => ({ node: p, key: p.children![0]!.value as string, value: p.children![1]! })).filter((p) => !p.key.startsWith('$'))
+
+  if (place) {
+    const flags = findNodeAtLocation(root, place.split('.'))
+    if (flags?.type === 'array') return listed(flags)
+    if (flags?.type === 'object') return keyed(flags)
+    throw new UserError(`The flag file has no "${place}" with flags in it. Fix "fields.flags" in the config.`)
+  }
+  if (root.type === 'array') return listed(root)
+  if (root.type === 'object') {
+    const entries = keyed(root)
+    const lists = entries.filter((p) => p.value.type === 'array' && p.value.children!.every((c) => c.type === 'object'))
+    if (lists.length === 1) return listed(lists[0]!.value)
+    const all = (...types: Node['type'][]) => entries.every((p) => types.includes(p.value.type))
+    if (all('object') || all('boolean', 'number')) return entries
+  }
+  throw new UserError(
+    'The flag file needs to be a list of flags, an object with one list, or an object keyed by flag name. If the flags are only one part of it, name that part in "fields.flags" in the config.',
+  )
 }
 
 const plainValue = (node: Node): unknown => (node.type === 'array' || node.type === 'object' ? `a ${node.type}` : node.value)

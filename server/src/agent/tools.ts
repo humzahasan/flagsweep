@@ -136,7 +136,9 @@ export class Tools {
 
   private async searchCode(wanted: string): Promise<ToolResult> {
     const found: string[] = []
-    for (const path of this.workspace.files()) {
+    // A large repo has bundles and settings that would crowd out the matches in its own code.
+    const files = this.workspace.files()
+    for (const path of [...files.filter((f) => inSource(this.config, f)), ...files.filter((f) => !inSource(this.config, f))]) {
       if (path === this.config.flagFile) continue
       const content = await this.workspace.read(path)
       if (content.includes('\0') || !content.includes(wanted)) continue
@@ -260,7 +262,7 @@ export class Tools {
 export const readsOf = (name: string, config: Config): Site[] => scanCode(config).usageOf(name).sites.filter((s) => s.how !== 'text')
 
 function describe(flag: Flag): string {
-  const age = flag.age.days === null ? 'age unknown' : `last changed ${flag.age.days} days ago${flag.age.source === 'estimated' ? ' (counted from the date it was added)' : ''}`
+  const age = flag.age.days === null ? 'age unknown' : `last changed ${flag.age.source === 'at-least' ? 'at least ' : ''}${flag.age.days} days ago${flag.age.source === 'estimated' ? ' (counted from the date it was added)' : ''}`
   // In words, because "on for 0%" gets misread.
   const state = flag.rollout === 0 ? 'off for everyone' : flag.rollout === 100 ? 'on for everyone' : `on for ${flag.rollout}% of users`
   return `${flag.name}: ${state}, ${age}${flag.permanent ? ', marked permanent (a kill switch)' : ''}`
