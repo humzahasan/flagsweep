@@ -88,14 +88,19 @@ Entries that the code never mentions come out as one diff, also without a model 
 
 Twelve cases, two for each situation in the table: one easy, one hard. Each case runs three times on a frozen copy of the sample app, and plain code scores the result. The Evals page compares two agent versions and lists what got worse first. An agent version is a short code that changes whenever the prompt, the tools or the model changes.
 
-One set of evals makes about 300 model calls. These are the results with Gemini 3.5 Flash-Lite on 30 December 2026:
+One set of evals makes 250 to 300 model calls. These are the results with Gemini 3.5 Flash-Lite on 30 and 31 December 2026:
 
-| Agent | Passed | What stood out |
+| Agent | Passed | Wrong diffs that reached review |
 |---|---|---|
-| First version | 23 of 36 | Removed a kill switch that only a comment marks, in 3 of 3 tries |
-| Second version, with a clearer prompt | 15 of 19, then the free key ran out | Left that kill switch alone, in 2 of 2 tries |
+| First version | 23 of 36 | 4 |
+| Second version, with a clearer prompt | 15 of 19, then the free key ran out | 1 |
+| Third version, which also undoes edits for the wrong branch | 31 of 36 | 0 |
 
-On the same 19 tries, the first version passed 13. The prompt was changed after seeing the first version fail, on these same cases, so expect less on code it hasn't seen. In one try the second version kept the wrong code, was refused, and changed only its answer. The server now undoes the edits when that happens. The version with that change has not had live evals yet.
+From the first to the third version no case got worse, and six got better. The biggest change is a kill switch that only a comment marks: the first version removed it in 3 of 3 tries, the third left it alone in 3 of 3.
+
+Two cases still fail in 2 of 3 tries: a flag that is off for everyone and read as `!flag`, and a flag name looked up in an object. One more, a flag that is on for 99% of users, fails in 1 of 3. Each time the run ended without a diff.
+
+The prompt was changed after seeing the first version fail on these same cases, so expect less on code it hasn't seen. The undo came up in two tries, both times on the last step, so no live run has shown yet that the agent recovers from it.
 
 ## How it is built
 
