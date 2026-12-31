@@ -1,0 +1,53 @@
+.flags-loading, .flags-summary { margin: 20px 0 12px; }
+.flags-summary { max-width: 70ch; }
+.flags-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.flags-tools input { flex: 0 1 280px; }
+.flags-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.flags-filters button { font-weight: 500; }
+.flags-filters button span { margin-left: 4px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.flags-filters button[aria-pressed='true'], .flags-filters button[aria-pressed='true']:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.flags-filters button[aria-pressed='true'] span { color: inherit; }
+.flags .notice button:not(.link) { margin-top: 8px; }
+
+.flags table { table-layout: fixed; font-size: 14px; }
+/* Stays under the top bar, so the columns keep their names far down a long list. */
+.flags th { position: sticky; top: 52px; background: var(--paper); box-shadow: 0 1px 0 var(--line); }
+.flags th:nth-child(1) { width: 19%; }
+.flags th:nth-child(2) { width: 12%; }
+.flags th:nth-child(3) { width: 9%; }
+.flags th:nth-child(5) { width: 25%; }
+.flags th:nth-child(6) { width: 11%; }
+.flags td { overflow-wrap: anywhere; }
+.flag-name > code { display: block; font-weight: 600; }
+.flag-group { display: block; font-size: 12px; color: var(--quiet); }
+.flag-group.needs-person { color: var(--ask); font-weight: 600; }
+.flag-age .tag { margin: 0; display: table; }
+.flag-sites li { margin-bottom: 8px; }
+.flag-line { display: block; padding: 2px 6px; background: var(--raised); border-radius: 4px; white-space: pre-wrap; }
+
+.sweep { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 20px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); }
+.sweep-text { flex: 1 1 260px; }
+.sweep progress { flex-basis: 100%; width: 100%; height: 6px; appearance: none; border: 0; border-radius: 3px; background: var(--raised); overflow: hidden; }
+.sweep progress::-webkit-progress-bar { background: var(--raised); }
+.sweep progress::-webkit-progress-value { background: var(--active); }
+.sweep progress::-moz-progress-bar { background: var(--active); }
+.sweep .notice { flex-basis: 100%; margin: 0; }
+.flags-unused { margin: 0 0 16px; }
+.flag-row-actions > * { display: block; width: max-content; }
+.flag-row-actions a { text-decoration: none; }
+.flag-row-actions a + button { margin-top: 4px; }
+
+/* On a narrow screen each flag reads top to bottom, with no columns to scroll to. */
+@media (max-width: 760px) {
+  .flags table, .flags tbody { display: block; }
+  .flags thead { display: none; }
+  .flags tbody { border-top: 1px solid var(--line); }
+  .flags tr { display: flex; flex-wrap: wrap; column-gap: 8px; row-gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .flags td { display: block; padding: 0; border: 0; }
+  .flag-name, .flag-reason, .flag-sites, .flag-row-actions { width: 100%; }
+  .flags .flag-name { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+  .flag-rollout::after { content: ' ·'; color: var(--quiet); }
+  .flag-age .tag { display: inline-block; margin-left: 6px; }
+  .flags-tools input { flex: 1 1 100%; }
+  .flag-row-actions { display: flex !important; gap: 12px; align-items: baseline; }
+}

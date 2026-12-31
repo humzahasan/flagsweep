@@ -1,0 +1,1 @@
+exports.client = { useFlag: Boolean }
