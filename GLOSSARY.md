@@ -21,7 +21,7 @@ A **Flag** that stays forever so that people can turn a feature off in an emerge
 _Avoid_: Permanent flag, ops flag
 
 **Age**:
-How long ago a **Flag**'s **Rollout** last changed. An **estimated** age is counted from the date the flag was added instead.
+How long ago a **Flag**'s **Rollout** last changed. An **at least** age is counted from the oldest version in git, when the **Rollout** is the same in all of them. An **estimated** age is counted from the date the flag was added instead.
 _Avoid_: Staleness
 
 **Stale**:

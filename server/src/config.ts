@@ -5,6 +5,8 @@ import type { Limits } from './types.ts'
 
 /** The names your flag file uses for each part of a flag. */
 export type FieldMap = {
+  /** The key that holds the flags, when a JSON file holds more than flags. Dots lead further in. */
+  flags?: string
   name: string
   rollout: string
   addedAt?: string

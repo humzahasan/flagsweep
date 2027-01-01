@@ -29,11 +29,11 @@ export function AgeText({ age }: { age: Age | null }) {
   if (!age || age.days === null) return <span className="quiet">No date</span>
   return (
     <span>
-      {age.days} {age.days === 1 ? 'day' : 'days'}
+      {age.source === 'at-least' && 'At least '}{age.days} {age.days === 1 ? 'day' : 'days'}
       {' '}
       {age.source === 'estimated'
         ? <span className="tag ask" title="The file only has the date this flag was added, so it may have changed since">estimated</span>
-        : <span className="quiet small">{age.source === 'git' ? 'from git' : 'from the file'}</span>}
+        : <span className="quiet small">{age.source === 'file' ? 'from the file' : 'from git'}</span>}
     </span>
   )
 }

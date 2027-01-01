@@ -71,12 +71,12 @@ Edit `flagsweep.config.json`:
 | `source` | The folders with code, inside the target |
 | `flagFile` | The flag file, inside the target. JSON or XML |
 | `flagFunctions` | The functions that read a flag, such as `useFlag` |
-| `fields` | What your file calls the `name`, `rollout`, `addedAt`, `changedAt` and `permanent` of a flag |
+| `fields` | What your file calls the `name`, `rollout`, `addedAt`, `changedAt` and `permanent` of a flag. If the flags are one part of a larger JSON file, `flags` says which: `"flags": "features"`. An entry can also be just `"my-flag": true` |
 | `staleDays` | How old a flag must be. 90 by default |
 | `baseBranch` | The branch that pull requests go to |
-| `limits` | `steps`, `minutes` and dollars (`runCost`) for one run, dollars for one sweep (`sweepCost`), and runs `atOnce` |
+| `limits` | `steps`, `minutes` and dollars (`runCost`) for one run, dollars for one sweep (`sweepCost`), and runs `atOnce`. For a large app, also `checkSeconds`: how long one edit or one code check may take. 90 by default |
 
-If your file has no date for the last change, FlagSweep reads it from git history. If git can't tell either, it counts from the date the flag was added, and marks that age as estimated.
+If your file has no date for the last change, FlagSweep reads it from git history. A flag that is the same in every version git has is at least as old as the oldest one. If that is under 90 days, it counts from the date the flag was added, and marks that age as estimated.
 
 ## Sweeps
 
@@ -128,7 +128,10 @@ The tests use a scripted model, so they need no key and cost nothing. The browse
 - The server checks which branch the agent says it kept, not whether the code matches. Read the diff.
 - JavaScript has no types, so its code check is lighter. The review screen says so on every JavaScript diff.
 - FlagSweep follows a flag's name through constants, enums, renamed functions, and your own hooks and components. It can't follow a name that comes from a server, so with one of those in the code it offers no unused entries for removal.
+- FlagSweep reads one flag file. If the app has one for each environment or product, a flag that is off in production can still be on in development, and FlagSweep won't know. Check the other files before you approve.
 - FlagSweep sees one repo. If another app reads the same flag file, an entry can look unused when it isn't.
+- In test files, FlagSweep skips a flag name that it can't work out, because tests often replace the flag function with their own.
+- A very large repo needs time and memory. With 14,000 source files, the flag list took about 40 seconds and 4 GB, and one edit about 90 seconds. Raise `limits.checkSeconds` and `limits.minutes` for a repo like that.
 - Every pull request from a sweep edits the flag file, so merging one can cause a conflict in the next.
 - A run can pass its cost limit by one model call, because the price of a call is only known afterwards. A sweep can pass its limit by one call for each run that is working.
 - The console has no sign-in. The server only answers on your own machine.

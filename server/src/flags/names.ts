@@ -41,10 +41,23 @@ function core(node: ts.Expression): ts.Expression {
   return isWrapper(bare) && bare.arguments[0] ? core(bare.arguments[0]) : bare
 }
 
-/** What a file is imported as when nobody says otherwise: Gate for Gate.jsx and for Gate/index.jsx. */
+/** What a file is imported as when nobody says otherwise: Gate for Gate.jsx, for Gate/index.jsx and for Gate/src/index.jsx. */
 function stem(path: string): string {
   const name = basename(path, extname(path))
-  return name === 'index' ? basename(dirname(path)) : name
+  if (name !== 'index') return name
+  const folder = dirname(path)
+  return basename(basename(folder) === 'src' ? dirname(folder) : folder)
+}
+
+const listMethods = new Set(['map', 'flatMap', 'filter', 'find', 'some', 'every', 'forEach'])
+
+/** Whether this is a call of the name: on(…), flags.on(…), on.call(…), names.map(on) or <On />. */
+function isCalled(id: ts.Identifier): boolean {
+  const node = ts.isPropertyAccessExpression(id.parent) && id.parent.name === id ? id.parent : id
+  const { parent } = node
+  if (ts.isCallExpression(parent)) return parent.expression === node || listMethods.has(calleeName(parent.expression)?.text ?? '')
+  if (ts.isPropertyAccessExpression(parent)) return parent.expression === node && ['call', 'apply', 'bind'].includes(parent.name.text)
+  return (ts.isJsxOpeningElement(parent) || ts.isJsxSelfClosingElement(parent)) && parent.tagName === node
 }
 
 const exported = (node: ts.Node) => ts.canHaveModifiers(node) && Boolean(ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword))
@@ -164,12 +177,26 @@ export function openNames(checker: ts.TypeChecker, files: ts.SourceFile[], flagF
 
   // Other names for the same reader
 
-  type Alias = { file: ts.SourceFile; from: string[]; to: string; everywhere: boolean }
-  const aliases: Alias[] = []
+  /** id is the name it starts from, where a plain value can have that name too. key is for a part of an object. */
+  type Alias = { file: ts.SourceFile; id: ts.Identifier | null; to: string; everywhere: boolean; key: boolean }
+  /** By the name they start from, so that following one reader doesn't take a pass over all the code. */
+  const aliases = new Map<string, Alias[]>()
+  /** Every place that a name is written, in order. */
+  const written = new Map<string, ts.Identifier[]>()
+  const order = new Map<ts.Node, number>()
+  const listed = <T>(map: Map<string, T[]>, key: string, value: T) => void (map.get(key)?.push(value) ?? map.set(key, [value]))
+  /** Every name that something calls, and the props that a name is handed on as. */
+  const called = new Set<string>()
+  const handedOn = new Map<string, string[]>()
   const lazyImports: { node: ts.Node; stem: string }[] = []
   for (const file of files) {
-    const alias = (from: string[], to: string, everywhere = false) => aliases.push({ file, from, to, everywhere })
+    const alias = (from: string[], to: string, everywhere = false, id: ts.Identifier | null = null, key = false) => from.forEach((name) => listed(aliases, name, { file, id, to, everywhere, key }))
     const visit = (node: ts.Node) => {
+      if (ts.isIdentifier(node)) {
+        listed(written, node.text, node)
+        order.set(node, order.size)
+        if (isCalled(node)) called.add(node.text)
+      }
       if (ts.isImportSpecifier(node) && node.propertyName) alias([node.propertyName.text], node.name.text)
       else if (ts.isExportSpecifier(node)) alias([(node.propertyName ?? node.name).text], node.name.text, true)
       else if (ts.isImportClause(node) && node.name) {
@@ -180,10 +207,16 @@ export function openNames(checker: ts.TypeChecker, files: ts.SourceFile[], flagF
         alias(real ? [...from, real] : from, node.name.text)
       } else if (ts.isVariableDeclaration(node) && node.initializer && ts.isIdentifier(node.name)) {
         const from = calleeName(core(node.initializer))
-        if (from) alias([from.text], node.name.text, exported(node.parent.parent))
+        if (from) alias([from.text], node.name.text, exported(node.parent.parent), from)
       } else if (ts.isBindingElement(node) && node.propertyName && ts.isIdentifier(node.name)) alias([node.propertyName.getText()], node.name.text)
-      else if (ts.isPropertyAssignment(node) && calleeName(core(node.initializer))) alias([calleeName(core(node.initializer))!.text], node.name.getText(), true)
-      else if (ts.isShorthandPropertyAssignment(node)) alias([node.name.text], node.name.text, true)
+      else if (ts.isPropertyAssignment(node)) {
+        const from = calleeName(core(node.initializer))
+        if (from) alias([from.text], node.name.getText(), true, from, true)
+      } else if (ts.isShorthandPropertyAssignment(node)) alias([node.name.text], node.name.text, true, node.name, true)
+      else if (ts.isJsxAttribute(node) && node.initializer && ts.isJsxExpression(node.initializer) && node.initializer.expression) {
+        const from = calleeName(core(node.initializer.expression))
+        if (from) listed(handedOn, from.text, node.name.getText())
+      }
       else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || node.expression.getText() === 'require') && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) {
         lazyImports.push({ node, stem: stem(node.arguments[0].text) })
       }
@@ -192,26 +225,64 @@ export function openNames(checker: ts.TypeChecker, files: ts.SourceFile[], flagF
     visit(file)
   }
 
-  /** Whether a name in a file can stand for a reader. */
-  function nameTest(reader: Reader): (id: ts.Identifier) => boolean {
+  /**
+   * Whether the code calls something by this name, or by another name that this one is given. It looks one name
+   * further and no more, because in a large app a longer chain soon ends at something unrelated that is called.
+   */
+  const leadsToCall = (name: string): boolean =>
+    [name, ...(aliases.get(name) ?? []).filter(({ key }) => !key).map(({ to }) => to), ...(handedOn.get(name) ?? [])].some((each) => called.has(each))
+
+  /** Whether a name holds a plain value that nothing can call, such as const isEnabled = isEnabled('new-table'). */
+  function isPlain(id: ts.Identifier): boolean {
+    const type = checker.getTypeAtLocation(id)
+    const parts = type.isUnion() ? type.types : [type]
+    const nothing = ts.TypeFlags.Undefined | ts.TypeFlags.Null | ts.TypeFlags.Void
+    const value = ts.TypeFlags.BooleanLike | ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike
+    if (parts.some((t) => t.flags & value) && parts.every((t) => t.flags & (value | nothing))) return true
+    const found = declaration(id)
+    return Boolean(found && constant(found) && isPlainResult(found.initializer))
+  }
+
+  /** The same for an expression without a known type, going by how it is written. */
+  function isPlainResult(node: ts.Expression): boolean {
+    const bare = unwrap(node)
+    const isFlagFunction = (each: ts.Expression) => flagFunctions.includes(calleeName(core(each))?.text ?? '')
+    if (ts.isCallExpression(bare)) return isFlagFunction(bare.expression)
+    if (ts.isPrefixUnaryExpression(bare) || ts.isLiteralExpression(bare) || [ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword].includes(bare.kind)) return true
+    const { BarBarToken, QuestionQuestionToken, AmpersandAmpersandToken } = ts.SyntaxKind
+    // One of these comes out, so it can still be the function: ready ? config.useFlag : false.
+    const either = ts.isConditionalExpression(bare) ? [bare.whenTrue, bare.whenFalse]
+      : ts.isBinaryExpression(bare) && [BarBarToken, QuestionQuestionToken].includes(bare.operatorToken.kind as never) ? [bare.left, bare.right]
+      : null
+    if (either) return !either.some(isFlagFunction) && either.some(isPlainResult)
+    return ts.isBinaryExpression(bare) && !(bare.operatorToken.kind === AmpersandAmpersandToken && isFlagFunction(bare.right))
+  }
+
+  /** Every place in the code where a name can stand for a reader, in order. */
+  function placesOf(reader: Reader): ts.Identifier[] {
     const everywhere = new Set([reader.name])
-    const local = new Set<string>()
-    const key = (file: ts.SourceFile, name: string) => `${file.fileName}\n${name}`
-    for (let size = -1; size !== everywhere.size + local.size; ) {
-      size = everywhere.size + local.size
-      for (const { file, from, to, everywhere: shared } of aliases) {
-        if (!from.some((name) => everywhere.has(name) || local.has(key(file, name)))) continue
-        if (shared) everywhere.add(to)
-        else local.add(key(file, to))
+    const local = new Map<ts.SourceFile, Set<string>>()
+    // Grows while it runs, because one new name can lead to the next. No file means all of them.
+    const names: { name: string; file: ts.SourceFile | null }[] = [{ name: reader.name, file: null }]
+    for (const { name, file } of names) {
+      for (const alias of aliases.get(name) ?? []) {
+        if ((file && alias.file !== file) || everywhere.has(alias.to)) continue
+        const here = local.get(alias.file) ?? new Set()
+        if (here.has(alias.to) && !alias.everywhere) continue
+        if ((alias.key && !leadsToCall(alias.to)) || (alias.id && isPlain(alias.id))) continue
+        if (alias.everywhere) everywhere.add(alias.to)
+        else local.set(alias.file, here.add(alias.to))
+        names.push({ name: alias.to, file: alias.everywhere ? null : alias.file })
       }
     }
-    return (id) => {
-      if (!everywhere.has(id.text) && !local.has(key(id.getSourceFile(), id.text))) return false
-      if (!reader.fn || !ts.isIdentifier(id.parent) && ts.isPropertyAccessExpression(id.parent)) return true
+    const found = new Set(names.flatMap(({ name, file }) => (written.get(name) ?? []).filter((id) => !file || id.getSourceFile() === file)))
+    return [...found].sort((a, b) => order.get(a)! - order.get(b)!).filter((id) => {
+      if (isPlain(id)) return false
+      if (!reader.fn || ts.isPropertyAccessExpression(id.parent)) return true
       // Another function that happens to have the same name.
-      const found = declaration(id)
-      return !(found && ts.isFunctionLike(found) && found !== reader.fn)
-    }
+      const declared = declaration(id)
+      return !(declared && ts.isFunctionLike(declared) && declared !== reader.fn)
+    })
   }
 
   // Every read
@@ -297,31 +368,34 @@ export function openNames(checker: ts.TypeChecker, files: ts.SourceFile[], flagF
   }
   function onlyValue(node: ts.Expression): boolean {
     const { parent } = node
+    if (isTested(node)) return true
     if (isWrapper(parent) || ts.isParenthesizedExpression(parent) || ts.isAsExpression(parent)) return onlyValue(parent as ts.Expression)
     if (ts.isExportAssignment(parent)) return true
     if (ts.isBinaryExpression(parent)) return parent.left === node // Gate.displayName = '…', or module.exports.useFlag = …
     return (ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent)) && parent.initializer === node
   }
 
+  /** Whether the code only looks at whether it is there, as in "isEnabled ? a : b". */
+  function isTested(node: ts.Expression): boolean {
+    const { parent } = node
+    if (ts.isPrefixUnaryExpression(parent)) return parent.operator === ts.SyntaxKind.ExclamationToken
+    if (ts.isConditionalExpression(parent)) return parent.condition === node
+    if (ts.isBinaryExpression(parent)) return parent.left === node && parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+    return ts.isIfStatement(parent) && parent.expression === node
+  }
+
   // The list grows while it runs, because a read can turn out to be a new hook or component.
   for (const reader of readers) {
-    const matches = nameTest(reader)
     let used = false
-    for (const file of files) {
-      const visit = (node: ts.Node) => {
-        if (ts.isIdentifier(node) && matches(node)) {
-          const callee = ts.isPropertyAccessExpression(node.parent) && node.parent.name === node ? node.parent : node
-          const { parent } = callee
-          const uses = !onlyNames(node)
-          used ||= uses
-          if (ts.isCallExpression(parent) && parent.expression === callee) readCall(parent, reader)
-          else if ((ts.isJsxOpeningElement(parent) || ts.isJsxSelfClosingElement(parent)) && parent.tagName === callee) {
-            if (reader.prop) readElement(parent, reader)
-          } else if (uses) unknown(node)
-        }
-        ts.forEachChild(node, visit)
-      }
-      visit(file)
+    for (const node of placesOf(reader)) {
+      const callee = ts.isPropertyAccessExpression(node.parent) && node.parent.name === node ? node.parent : node
+      const { parent } = callee
+      const uses = !onlyNames(node)
+      used ||= uses
+      if (ts.isCallExpression(parent) && parent.expression === callee) readCall(parent, reader)
+      else if ((ts.isJsxOpeningElement(parent) || ts.isJsxSelfClosingElement(parent)) && parent.tagName === callee) {
+        if (reader.prop) readElement(parent, reader)
+      } else if (uses) unknown(node)
     }
     // lazy(() => import('./Gate')) gives the component a name that can't be followed.
     if (reader.fn) for (const { node, stem: name } of lazyImports) if (name === stem(reader.fn.getSourceFile().fileName)) unknown(node)

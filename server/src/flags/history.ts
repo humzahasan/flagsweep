@@ -7,23 +7,22 @@ import type { FlagReader } from './reader.ts'
 const large = 512 * 1024 * 1024
 
 type Version = { date: Date; rollouts: Map<string, number> }
+/** exact is false when the rollout was already the same in the oldest version we can see, so it may be older. */
+export type GitDate = { date: Date; exact: boolean }
 
-/**
- * When each entry's rollout last changed, from git. An entry is left out when git can't tell:
- * no repo, or it had the same rollout in the oldest version we can see (an import or a shallow clone).
- */
-export async function gitDates(config: Config, reader: FlagReader, records: FlagRecord[], now: Date): Promise<Map<string, Date>> {
-  const dates = new Map<string, Date>()
+/** When each entry's rollout last changed, from git. Empty when there is no history of the file. */
+export async function gitDates(config: Config, reader: FlagReader, records: FlagRecord[], now: Date): Promise<Map<string, GitDate>> {
+  const dates = new Map<string, GitDate>()
   const versions = await history(config, reader)
   if (!versions.length) return dates
   for (const { name, rollout } of records) {
     // Not committed yet, so it changed just now. Calling it old could get a new change removed.
     if (versions[0]!.rollouts.get(name) !== rollout) {
-      dates.set(name, now)
+      dates.set(name, { date: now, exact: true })
       continue
     }
     const before = versions.findIndex((v) => v.rollouts.get(name) !== rollout)
-    if (before > 0) dates.set(name, versions[before - 1]!.date)
+    dates.set(name, before > 0 ? { date: versions[before - 1]!.date, exact: true } : { date: versions.at(-1)!.date, exact: false })
   }
   return dates
 }

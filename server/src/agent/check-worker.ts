@@ -44,8 +44,10 @@ for (const file of program.getSourceFiles()) {
     const path = relative(target, file.fileName)
     const message = ts.flattenDiagnosticMessageText(d.messageText, ' ')
     const line = file.getLineAndCharacterOfPosition(d.start ?? 0).line + 1
-    // Lines move when code is removed, so the key that finds new errors leaves them out.
-    errors.push({ key: `${path} ${d.code} ${message}`, text: `${path}:${line}: ${message}` })
+    // Lines move when code is removed, so the key that finds new errors leaves them out. It leaves out the contents of
+    // types too: an old error can list every flag in the flag file, and that text changes when a flag goes.
+    const key = `${path} ${d.code} ${message.replace(/'[^']*\{[^']*'/g, "'{}'")}`
+    errors.push({ key, text: `${path}:${line}: ${message}` })
   }
 }
 process.stdout.write(JSON.stringify(errors))

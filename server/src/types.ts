@@ -11,8 +11,11 @@ export type FlagRecord = {
   permanent: boolean
 }
 
-/** Where an age came from. "estimated" means the file only had the date the flag was added. */
-export type AgeSource = 'file' | 'git' | 'estimated' | 'none'
+/**
+ * Where an age came from. "at-least" means the rollout is the same in every version that git has, so the flag may be older.
+ * "estimated" means the file only had the date the flag was added.
+ */
+export type AgeSource = 'file' | 'git' | 'at-least' | 'estimated' | 'none'
 export type Age = { days: number | null; source: AgeSource }
 
 /**
@@ -149,8 +152,8 @@ export type Settings = {
   canOpenPullRequests: boolean
 }
 
-/** steps, minutes and runCost are for one run. */
-export type Limits = { steps: number; minutes: number; runCost: number; sweepCost: number; atOnce: number }
+/** steps, minutes and runCost are for one run. checkSeconds is for one edit or one code check, 90 by default. */
+export type Limits = { steps: number; minutes: number; runCost: number; sweepCost: number; atOnce: number; checkSeconds?: number }
 
 export type RunDetail = { run: Run; events: RunEvent[] }
 

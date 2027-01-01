@@ -193,7 +193,7 @@ const titleOf = (run: Run) => (run.kind === 'unused' ? `Remove ${run.flag} from 
 function bodyOf(run: Run): string {
   const facts = run.kind === 'unused' ? [] : [
     `- Kept: the "${run.decision === 'keep_on' ? 'on' : 'off'}" code, because the flag is ${run.rollout === 100 ? 'on' : 'off'} for everyone`,
-    `- Last changed: ${run.age?.days} days ago${run.age?.source === 'estimated' ? ' (estimated from the date it was added)' : ''}`,
+    `- Last changed: ${run.age?.source === 'at-least' ? 'at least ' : ''}${run.age?.days} days ago${run.age?.source === 'estimated' ? ' (estimated from the date it was added)' : ''}`,
   ]
   const check = run.check?.language === 'javascript'
     ? '- Code check: passed. This is a lighter check, because JavaScript has no types'

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { ScriptStep } from '../src/models/scripted.ts'
 import type { RunEvent } from '../src/types.ts'
-import { finish, removeNewTable, runFlag, smallApp, start } from './helpers.ts'
+import { finish, goodRun, removeNewTable, runFlag, smallApp, start } from './helpers.ts'
 
 const output = (events: RunEvent[], name: string) =>
   String(events.findLast((e) => (e.kind === 'tool' || e.kind === 'refusal') && e.name === name)?.output)
@@ -58,6 +58,23 @@ describe('the tools', () => {
     expect(checked).toContain('Your edits caused 1 new error')
     expect(checked).toContain("Cannot find name 'OldTable'")
     expect(checked).not.toContain('brokenBefore')
+  })
+
+  test('know an old error again when its text lists what is in the flag file', async () => {
+    const files = {
+      ...smallApp,
+      'flags.json': JSON.stringify({ 'new-table': { rollout: 100, updatedAt: '2025-01-01' }, other: { rollout: 100, updatedAt: '2025-01-01' } }),
+      'src/useFlag.js': "import file from '../flags.json'\nexport const useFlag = (name) => file[name]?.rollout === 100\nexport const extra = file.notThere\n",
+    }
+    const { events, run } = await runFlag(start({ files, script: goodRun }).app, 'new-table')
+    expect(output(events, 'run_typecheck')).toBe('No new errors.')
+    expect(run).toMatchObject({ state: 'review' })
+  })
+
+  test('search the source first', async () => {
+    const files = { ...smallApp, '.tools/bundle.js': 'const FIND_ME = 1', 'src/z.js': 'export const FIND_ME = 2' }
+    const found = output(await one({ call: 'search_code', input: { text: 'FIND_ME' } }, files), 'search_code')
+    expect(found.split('\n').map((line) => line.split(':')[0])).toEqual(['src/z.js', '.tools/bundle.js'])
   })
 
   test('answer a wrong tool name or input with an error the model can fix', async () => {

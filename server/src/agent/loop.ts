@@ -8,7 +8,7 @@ import type { Workspace } from './workspace.ts'
 
 /** Milliseconds before one call is stopped. */
 export type Timeouts = { model: number; typecheck: number; tool: number }
-export const defaultTimeouts: Timeouts = { model: 180_000, typecheck: 90_000, tool: 30_000 }
+const defaultTimeouts: Timeouts = { model: 180_000, typecheck: 90_000, tool: 30_000 }
 
 export type AgentInput = {
   runId: string
@@ -30,8 +30,8 @@ export const versionOf = (config: Config, model: ModelClient) =>
  */
 export async function runAgent(input: AgentInput): Promise<Finish & { failure?: 'provider' }> {
   const { runId, list, workspace, model, config, store } = input
-  const timeouts = input.timeouts ?? defaultTimeouts
-  const { steps: maxSteps, minutes, runCost } = config.limits
+  const { steps: maxSteps, minutes, runCost, checkSeconds } = config.limits
+  const timeouts = input.timeouts ?? { ...defaultTimeouts, ...(checkSeconds && { typecheck: checkSeconds * 1000 }) }
   const end = performance.now() + minutes * 60_000
   const left = () => Math.max(0, end - performance.now())
   const outOfTime = `The run reached its time limit of ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} without a decision.`
@@ -91,7 +91,8 @@ export async function runAgent(input: AgentInput): Promise<Finish & { failure?: 
     for (const call of reply.toolCalls) {
       if (steps >= maxSteps) return handOver(`The agent used all ${maxSteps} steps without a decision.`)
       store.updateRun(runId, { steps: ++steps })
-      const limit = call.name === 'run_typecheck' || call.name === 'propose_change' ? timeouts.typecheck : timeouts.tool
+      const checks = call.name === 'run_typecheck' || call.name === 'propose_change'
+      const limit = checks ? timeouts.typecheck : timeouts.tool
       const toolStarted = performance.now()
       const lastTool = left() <= limit
       const event = { step: steps, name: call.name, input: call.input }
@@ -100,7 +101,7 @@ export async function runAgent(input: AgentInput): Promise<Finish & { failure?: 
         result = await withTimeout(Math.min(limit, left()), (signal) => tools.call(call.name, call.input, signal))
       } catch (error) {
         const reason = error instanceof TimeoutError
-          ? lastTool ? outOfTime : `${inWords[call.name]} took longer than ${seconds(limit)}, so the run was stopped.`
+          ? lastTool ? outOfTime : `${inWords[call.name]} took longer than ${seconds(limit)}, so the run was stopped.${checks ? ' For a large app, raise "limits.checkSeconds" in the config.' : ''}`
           : `${inWords[call.name] ?? 'A tool'} failed, so the run was stopped. The server log has the details.`
         if (!(error instanceof TimeoutError)) console.error(error)
         store.addEvent(runId, { ...event, kind: 'tool', error: reason, latencyMs: since(toolStarted) })

@@ -54,6 +54,20 @@ test.each([
   expect(xml.read(text, fields)).toEqual(records)
 })
 
+test('an entry can be a plain value instead of an object', () => {
+  const plain = [
+    { name: 'a', rollout: 100, permanent: false },
+    { name: 'b', rollout: 0, permanent: false },
+    { name: 'c', rollout: 30, permanent: false },
+  ]
+  expect(json.read('{"a": true, "b": false, "c": 30}', fields)).toEqual(plain)
+  // The flags are one part of a larger settings file here.
+  const settings = '{"env": "production", "urls": {"login": "/in"}, "features": {"a": true, "b": {"rollout": 0}, "c": 30}}'
+  expect(json.read(settings, { ...fields, flags: 'features' })).toEqual(plain)
+  expect(json.read(`{"web": ${settings}}`, { ...fields, flags: 'web.features' })).toEqual(plain)
+  expect(json.read('{"other": [{}], "list": [{"key": "a", "rollout": 100}]}', { ...fields, flags: 'list' })).toEqual([plain[0]])
+})
+
 test('field names can be mapped', () => {
   const mapped = { name: 'id', rollout: 'percent' }
   expect(json.read('[{"id": "x", "percent": 5}]', mapped)).toEqual([{ name: 'x', rollout: 5, permanent: false }])
@@ -72,6 +86,8 @@ test.each([
   [json, '[{"rollout": 1}]', /no "key"/],
   [json, '[{"key": "two", "rollout": 1}, {"key": "two", "rollout": 2}]', /two.*twice/],
   [json, '{"flags": [', /valid JSON/],
+  [json, '{"bad-one": "yes", "ok": true}', /list of flags/],
+  [json, '{"env": "production", "features": {"a": true}}', /fields\.flags/],
 ])('a bad entry is an error that says which and why', (reader, text, message) => {
   expect(() => reader.read(text, fields)).toThrow(message)
 })
@@ -129,6 +145,15 @@ test.each<[string, string[], string]>([
   ['\uFEFF{\n  "a": {"rollout": 1},\n  "b": {"rollout": 1}\n}', ['b'], '\uFEFF{\n  "a": {"rollout": 1}\n}'],
 ])('JSON on one line, keyed by name, or with a byte order mark: %s without %s', (text, names, expected) => {
   expect(json.remove(text, names, fields)).toBe(expected)
+})
+
+test('JSON: removing plain entries leaves the rest of a settings file as it was', () => {
+  const nested = { ...fields, flags: 'features' }
+  const text = '{\n\t"env": "production",\n\t"features": {\n\t\t"a": true,\n\t\t"b": false,\n\t\t"c": true\n\t},\n\t"c": "not a flag"\n}\n'
+  expect(json.remove(text, ['b'], nested)).toBe(text.replace('\t\t"b": false,\n', ''))
+  expect(json.remove(text, ['c'], nested)).toBe(text.replace('"b": false,\n\t\t"c": true\n', '"b": false\n'))
+  expect(() => json.read(text, { ...fields, flags: 'toggles' })).toThrow(/no "toggles"/)
+  expect(() => json.read('{"features": {"bad-one": "yes"}}', nested)).toThrow(/bad-one.*"yes"/)
 })
 
 const xmlFile = `<?xml version="1.0"?>

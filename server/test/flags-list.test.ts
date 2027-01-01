@@ -148,3 +148,23 @@ test('a bad rollout is an error that names the flag and the value', async () => 
   expect(response.statusCode).toBe(400)
   expect(response.json().error).toMatch(/half-done.*"half"/)
 })
+
+test('the list follows every change to the code and the flag file', async () => {
+  const target = folder()
+  mkdirSync(join(target, 'src'))
+  const flagFile = (rollout: number) => writeFileSync(join(target, 'flags.json'), JSON.stringify([{ key: 'one', rollout, createdAt: '2026-01-01' }, { key: 'two', rollout: 100, createdAt: '2026-01-01' }]))
+  const code = (name: string) => writeFileSync(join(target, 'src/A.js'), `useFlag('${name}')`)
+  const groups = async () => (await list(configFor(target))).flags.map((f) => `${f.name} ${f.group}`)
+  flagFile(100)
+  code('one')
+  expect(await groups()).toEqual(['one run', 'two unused'])
+  expect(await groups()).toEqual(['one run', 'two unused'])
+  code('two') // just as long as before
+  expect(await groups()).toEqual(['one unused', 'two run'])
+  writeFileSync(join(target, 'src/B.js'), "useFlag('one')")
+  expect(await groups()).toEqual(['one run', 'two run'])
+  flagFile(30)
+  expect(await groups()).toEqual(['one stay', 'two run'])
+  rmSync(join(target, 'src/A.js'))
+  expect(await groups()).toEqual(['one stay', 'two unused'])
+})
