@@ -9,7 +9,7 @@ A named switch that the app reads to choose between two branches of code.
 _Avoid_: Toggle, feature gate
 
 **Flag file**:
-The file in the target app that lists its **Flags**, with their **Rollout** and dates.
+The file in the target app that lists its **Flags**, with their **Rollout** and dates. An app can have **other flag files** beside the main one, such as one for each environment.
 _Avoid_: Manifest, registry
 
 **Rollout**:

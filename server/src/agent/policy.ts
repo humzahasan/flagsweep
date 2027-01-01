@@ -1,17 +1,22 @@
+import { conflict } from '../flags/index.ts'
 import type { Decision, Flag } from '../types.ts'
 
 /** The decision table as a rule the server enforces. The model decides; this stops a wrong decision. */
 export type Refusal = {
   /** Stays the same when the wording changes, because the evals count these. */
-  rule: 'kill-switch' | 'not-in-file' | 'dynamic-name' | 'rollout' | 'no-date' | 'too-new' | 'wrong-branch' | 'still-used' | 'not-checked' | 'outside'
+  rule: 'kill-switch' | 'other-file' | 'not-in-file' | 'dynamic-name' | 'rollout' | 'no-date' | 'too-new' | 'wrong-branch' | 'still-used' | 'not-checked' | 'outside'
   message: string
 }
 
 /** Rules about the flag itself. Breaking one means the agent misjudged the flag, not that it made a slip. */
-export const judgementRules: Refusal['rule'][] = ['kill-switch', 'not-in-file', 'dynamic-name', 'rollout', 'no-date', 'too-new', 'wrong-branch']
+export const judgementRules: Refusal['rule'][] = ['kill-switch', 'other-file', 'not-in-file', 'dynamic-name', 'rollout', 'no-date', 'too-new', 'wrong-branch']
 
 /** Why this flag's code must not be changed at all, or null when it may be. */
 export function mayRemove(flag: Flag, staleDays: number): Refusal | null {
+  const different = conflict(flag)
+  if (different) {
+    return { rule: 'other-file', message: `"${flag.name}" is ${different}, so its code is still in use there. Finish with leave.` }
+  }
   if (!flag.inFile) {
     return { rule: 'not-in-file', message: `"${flag.name}" isn't in the flag file, so nobody knows if it should be on or off. Finish with hand_over.` }
   }

@@ -21,6 +21,8 @@ export type Config = {
   source: string[]
   /** The flag file, inside the target. */
   flagFile: string
+  /** More flag files, such as one for each environment. In a path, * stands for any part of a name. */
+  otherFlagFiles?: string[]
   /** Functions that read a flag, such as useFlag. */
   flagFunctions: string[]
   fields: FieldMap
@@ -57,6 +59,7 @@ export function loadConfig(path: string, env: NodeJS.ProcessEnv = process.env): 
   if (!existsSync(config.target)) throw new Error(`The target folder does not exist: ${config.target}`)
   config.source = config.source.map((path) => insideTarget('source', path))
   config.flagFile = insideTarget('flagFile', config.flagFile)
+  config.otherFlagFiles &&= [config.otherFlagFiles].flat().map((path) => insideTarget('otherFlagFiles', path))
   return config
 }
 

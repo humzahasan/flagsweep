@@ -15,6 +15,9 @@ export type FlagReader = {
 type Entry = { values: Partial<Record<keyof FieldMap, unknown>>; start: number; end: number }
 type Span = [start: number, end: number]
 
+/** The file can be read, but it has no flags where they should be. */
+export class NoFlags extends UserError {}
+
 export function readerFor(flagFile: string): FlagReader {
   const type = extname(flagFile).toLowerCase()
   if (type === '.json' || type === '.jsonc') return { read: (text, fields) => toRecords(jsonEntries(text, fields), fields), remove: removeJson }
@@ -97,7 +100,7 @@ function entryNodes(root: Node, place: string | undefined): EntryNode[] {
     const flags = findNodeAtLocation(root, place.split('.'))
     if (flags?.type === 'array') return listed(flags)
     if (flags?.type === 'object') return keyed(flags)
-    throw new UserError(`The flag file has no "${place}" with flags in it. Fix "fields.flags" in the config.`)
+    throw new NoFlags(`The flag file has no "${place}" with flags in it. Fix "fields.flags" in the config.`)
   }
   if (root.type === 'array') return listed(root)
   if (root.type === 'object') {

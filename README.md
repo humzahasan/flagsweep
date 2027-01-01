@@ -29,6 +29,7 @@ The model picks each step, so the order can vary. The code it reads is sent to t
 | No date anywhere | Hand over to a person |
 | On for some users | Leave it |
 | Kill switch | Leave it |
+| Set differently in another flag file | Leave it |
 | Name built while the app runs | Hand over to a person |
 | Used in the code but missing from the flag file | Hand over to a person |
 
@@ -70,11 +71,14 @@ Edit `flagsweep.config.json`:
 | `target` | The folder of the app, relative to the config file. It should be in a git repo |
 | `source` | The folders with code, inside the target |
 | `flagFile` | The flag file, inside the target. JSON or XML |
+| `otherFlagFiles` | More flag files with the same layout, such as one for each environment: `["config/*.json"]`. A `*` stands for any part of a name. Leave it out if there is only one file |
 | `flagFunctions` | The functions that read a flag, such as `useFlag` |
 | `fields` | What your file calls the `name`, `rollout`, `addedAt`, `changedAt` and `permanent` of a flag. If the flags are one part of a larger JSON file, `flags` says which: `"flags": "features"`. An entry can also be just `"my-flag": true` |
 | `staleDays` | How old a flag must be. 90 by default |
 | `baseBranch` | The branch that pull requests go to |
 | `limits` | `steps`, `minutes` and dollars (`runCost`) for one run, dollars for one sweep (`sweepCost`), and runs `atOnce`. For a large app, also `checkSeconds`: how long one edit or one code check may take. 90 by default |
+
+With `otherFlagFiles`, a flag goes only when every file that lists it agrees, and its entry goes from all of them. Its age counts from the newest change in any of them. Without the setting, the Flags page points out files next to the flag file that list the same flags.
 
 If your file has no date for the last change, FlagSweep reads it from git history. A flag that is the same in every version git has is at least as old as the oldest one. If that is under 90 days, it counts from the date the flag was added, and marks that age as estimated.
 
@@ -86,7 +90,7 @@ Entries that the code never mentions come out as one diff, also without a model 
 
 ## Evals
 
-Twelve cases, two for each situation in the table: one easy, one hard. Each case runs three times on a frozen copy of the sample app, and plain code scores the result. The Evals page compares two agent versions and lists what got worse first. An agent version is a short code that changes whenever the prompt, the tools or the model changes.
+Twelve cases, two for each of six situations: one easy, one hard. Each case runs three times on a frozen copy of the sample app, and plain code scores the result. The Evals page compares two agent versions and lists what got worse first. An agent version is a short code that changes whenever the prompt, the tools or the model changes.
 
 One set of evals makes 250 to 300 model calls. These are the results with Gemini 3.5 Flash-Lite on 30 and 31 December 2026:
 
@@ -128,7 +132,7 @@ The tests use a scripted model, so they need no key and cost nothing. The browse
 - The server checks which branch the agent says it kept, not whether the code matches. Read the diff.
 - JavaScript has no types, so its code check is lighter. The review screen says so on every JavaScript diff.
 - FlagSweep follows a flag's name through constants, enums, renamed functions, and your own hooks and components. It can't follow a name that comes from a server, so with one of those in the code it offers no unused entries for removal.
-- FlagSweep reads one flag file. If the app has one for each environment or product, a flag that is off in production can still be on in development, and FlagSweep won't know. Check the other files before you approve.
+- FlagSweep only knows the flag files in the config. A value that is set anywhere else, such as in an environment variable, stays unseen.
 - FlagSweep sees one repo. If another app reads the same flag file, an entry can look unused when it isn't.
 - In test files, FlagSweep skips a flag name that it can't work out, because tests often replace the flag function with their own.
 - A very large repo needs time and memory. With 14,000 source files, the flag list took about 40 seconds and 4 GB, and one edit about 90 seconds. Raise `limits.checkSeconds` and `limits.minutes` for a repo like that.

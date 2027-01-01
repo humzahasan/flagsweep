@@ -85,6 +85,7 @@ test('a name the code asks for but the file lacks is a flag too', async () => {
     name: 'brand-new-thing',
     rollout: null,
     inFile: false,
+    others: [],
     permanent: false,
     age: { days: null, source: 'none' },
     usage: { kind: 'direct', doubt: null, sites: [{ file: 'src/App.jsx', line: 13, how: 'call', text: "const extra = useFlag('brand-new-thing')" }] },

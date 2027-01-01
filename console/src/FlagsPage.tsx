@@ -22,13 +22,21 @@ export function FlagsPage({ settings, runs }: Props) {
       <header>
         <div>
           <h1>Flags</h1>
-          {data && <p className="quiet small">Target <code>{data.target}</code>, flag file <code>{data.flagFile}</code></p>}
+          {data && <p className="quiet small">Target <code>{data.target}</code>, flag file <code>{data.flagFile}</code>{data.otherFlagFiles.length > 0 && ` and ${data.otherFlagFiles.length} more`}</p>}
         </div>
       </header>
       {error && (
         <Notice tone="bad" title="The flags couldn’t be read">
           <p>{error}</p>
           <button onClick={() => void reload()}>Try again</button>
+        </Notice>
+      )}
+      {data && data.unlistedFlagFiles.length > 0 && (
+        <Notice tone="ask" title="Other files list the same flags">
+          <p>
+            <code>{data.unlistedFlagFiles[0]}</code>
+            {data.unlistedFlagFiles.length > 1 && ` and ${data.unlistedFlagFiles.length - 1} more`} may set them differently, and FlagSweep doesn’t check that yet. Add “otherFlagFiles” to the config.
+          </p>
         </Notice>
       )}
       {data && settings && <Sweep list={data} settings={settings} reloadFlags={reload} />}

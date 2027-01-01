@@ -9,7 +9,7 @@ import { linkPackages } from '../agent/workspace.ts'
 import type { Deps } from '../app.ts'
 import { UserError } from '../errors.ts'
 import type { Config } from '../config.ts'
-import { listFlags } from '../flags/index.ts'
+import { listFlags, otherFiles } from '../flags/index.ts'
 import { git, repoRoot } from '../git.ts'
 import type { Run } from '../types.ts'
 import { checkAccess, githubRepo, isOpen, openPullRequest, signIn, type GitHub } from './github.ts'
@@ -159,6 +159,8 @@ export class Reviewer {
     await git(copy, ['apply', '--3way', '--index', '--whitespace=nowarn', '-'], {}, run.diff!).catch(() => {
       throw new Outdated(`This diff doesn’t fit on “${base}”. Either “${base}” changed in the same lines since this run, or the run read changes that aren’t on “${base}” yet.`)
     })
+    const lists = otherFiles(latest).find((f) => f.records.some((r) => run.kind === 'agent' && r.name === run.flag))
+    if (lists) throw new Outdated(`${lists.path} on “${base}” lists this flag too, and the run didn’t remove it from there.`)
     if (run.kind === 'agent' && readsOf(run.flag, latest).length) throw new Outdated(`“${base}” has code that still uses this flag, which wasn’t there during this run.`)
     if (run.kind === 'unused') {
       const left = new Set((await listFlags(latest, now)).flags.filter((f) => f.inFile).map((f) => f.name))
