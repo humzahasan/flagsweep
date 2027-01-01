@@ -42,6 +42,8 @@ export type Flag = {
   /** null when the flag is not in the flag file. */
   rollout: number | null
   inFile: boolean
+  /** What the other flag files that list it say. */
+  others: { file: string; rollout: number }[]
   permanent: boolean
   age: Age
   usage: Usage
@@ -54,6 +56,9 @@ export type Language = 'typescript' | 'javascript'
 export type FlagList = {
   target: string
   flagFile: string
+  otherFlagFiles: string[]
+  /** Files that seem to list the same flags, but that the config doesn't mention. */
+  unlistedFlagFiles: string[]
   language: Language
   staleDays: number
   flags: Flag[]

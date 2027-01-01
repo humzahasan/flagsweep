@@ -6,6 +6,7 @@ import { inSource, type Config } from '../config.ts'
 import { UserError } from '../errors.ts'
 import { projectSettings } from '../project.ts'
 import type { Language, Site, Usage } from '../types.ts'
+import { flagFiles } from './files.ts'
 import { isExact, openNames, type Name } from './names.ts'
 
 const codeKinds: Record<string, ts.ScriptKind> = {
@@ -25,7 +26,7 @@ type Place = { file: SourceFile; at: number }
 /** Goes through every file that counts as source: its path inside the target, where it really is, and its state on disk. */
 function eachSourceFile(config: Config, found: (own: string, real: string, stat: BigIntStats) => void): void {
   const root = realpathSync(config.target)
-  const flagFile = join(root, config.flagFile)
+  const listed = new Set(flagFiles(config).map((path) => join(root, path)))
   const seen = new Set<string>()
   const walk = (path: string) => {
     let real: string
@@ -35,7 +36,7 @@ function eachSourceFile(config: Config, found: (own: string, real: string, stat:
       return // a link to nothing
     }
     const inTarget = relative(root, real).split(sep)
-    if (inTarget[0] === '..' || seen.has(real) || real === flagFile) return
+    if (inTarget[0] === '..' || seen.has(real) || listed.has(real)) return
     seen.add(real)
     const own = relative(config.target, path).split(sep).join('/')
     if (own && !config.source.includes(own) && !inSource(config, own)) return
@@ -64,7 +65,7 @@ function sourceFiles(config: Config): SourceFile[] {
 
 /** Changes when any source file does, or when a file comes or goes. */
 function stateOf(config: Config): string {
-  const hash = createHash('sha256').update(JSON.stringify([config.target, config.source, config.flagFile, config.flagFunctions]))
+  const hash = createHash('sha256').update(JSON.stringify([config.target, config.source, flagFiles(config), config.flagFunctions]))
   eachSourceFile(config, (own, _real, { ctimeNs, size, ino }) => hash.update(`${own}\n${ctimeNs} ${size} ${ino}\n`))
   // The project's settings say where an import path leads, and they can build on others in the folder above.
   for (const folder of [config.target, dirname(config.target)]) {

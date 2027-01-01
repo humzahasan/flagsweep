@@ -32,6 +32,11 @@ describe('paths in the config can be written in any usual way', () => {
     expect(run).toMatchObject({ state: 'review', decision: 'keep_on' })
   })
 
+  test('the other flag files too, and one path needs no list', () => {
+    expect(load({ otherFlagFiles: ['./config/*.json'] }).otherFlagFiles).toEqual(['config/*.json'])
+    expect(load({ otherFlagFiles: './config/*.json' as unknown as string[] }).otherFlagFiles).toEqual(['config/*.json'])
+  })
+
   test('the flag file stays closed to the agent when it is inside the source', async () => {
     const { 'flags.json': flags, ...rest } = smallApp
     const config = load({ source: ['./src/'], flagFile: './src/flags.json' }, { ...rest, 'src/flags.json': flags! })
@@ -40,7 +45,7 @@ describe('paths in the config can be written in any usual way', () => {
     expect(events.find((e) => e.kind === 'refusal')).toMatchObject({ output: { rule: 'outside' } })
   })
 
-  test.each([{ source: ['../other'] }, { source: ['/etc'] }, { flagFile: '../flags.json' }])('%o leads out of the target, so it is refused', (settings) => {
+  test.each([{ source: ['../other'] }, { source: ['/etc'] }, { flagFile: '../flags.json' }, { otherFlagFiles: ['../*.json'] }])('%o leads out of the target, so it is refused', (settings) => {
     expect(() => load(settings)).toThrow('has to be a path inside the target')
   })
 })

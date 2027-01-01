@@ -1,6 +1,6 @@
 import { Ajv, type ValidateFunction } from 'ajv'
 import { inSource, type Config } from '../config.ts'
-import { distance, readerFor, scanCode } from '../flags/index.ts'
+import { conflict, distance, flagFiles, inWords, readerFor, scanCode } from '../flags/index.ts'
 import type { ToolSpec } from '../models/client.ts'
 import type { CheckResult, Decision, Flag, FlagList, Site } from '../types.ts'
 import { checkCode, newErrors, type CodeError } from './check.ts'
@@ -99,13 +99,17 @@ export class Tools {
   private check: CheckResult | null = null
   /** Places that still read the flag after the last edit. */
   private stillUsed: Site[] = []
+  /** Only the server edits these. */
+  private readonly flagFiles: string[]
 
   constructor(
     private readonly flag: Flag,
     private readonly list: FlagList,
     private readonly workspace: Workspace,
     private readonly config: Config,
-  ) {}
+  ) {
+    this.flagFiles = flagFiles({ ...config, target: workspace.target })
+  }
 
   async call(name: string, input: unknown, signal: AbortSignal): Promise<ToolResult> {
     const validate = validators.get(name)
@@ -126,7 +130,7 @@ export class Tools {
   private listFlags(name?: string): ToolResult {
     const inFile = this.list.flags.filter((f) => f.inFile)
     if (!name) return ok(inFile.map(describe).join('\n'))
-    const flag = inFile.find((f) => f.name === name)
+    const flag = this.list.flags.find((f) => f.name === name && (f.inFile || f.others.length))
     const similar = inFile.filter((f) => f.name !== name && distance(f.name, name) <= 3)
     return ok([
       flag ? describe(flag) : `"${name}" isn't in the flag file.`,
@@ -139,7 +143,7 @@ export class Tools {
     // A large repo has bundles and settings that would crowd out the matches in its own code.
     const files = this.workspace.files()
     for (const path of [...files.filter((f) => inSource(this.config, f)), ...files.filter((f) => !inSource(this.config, f))]) {
-      if (path === this.config.flagFile) continue
+      if (this.flagFiles.includes(path)) continue
       const content = await this.workspace.read(path)
       if (content.includes('\0') || !content.includes(wanted)) continue
       content.split(/\r?\n/).forEach((line, i) => {
@@ -154,7 +158,7 @@ export class Tools {
   private async readFile(path: string): Promise<ToolResult> {
     const file = this.workspace.find(path)
     if (!file) return error(`There is no file ${path}. Use a path from search_code.`)
-    if (file === this.config.flagFile) return error('Use list_flags to look at the flag file.')
+    if (this.flagFiles.includes(file)) return error('Use list_flags to look at the flag file.')
     const content = await this.workspace.read(file)
     if (content.length > maxFileSize) return error(`${file} is too big to show. Use search_code to find the lines you need.`)
     return ok(content)
@@ -193,7 +197,7 @@ export class Tools {
     for (const file of deleted) await this.workspace.delete(file)
     for (const file of [...next.keys(), ...deleted]) this.changed.add(file)
     this.check = null
-    await this.updateFlagFile()
+    await this.updateFlagFiles()
 
     const calls = this.stillUsed
     const note = calls.length ? `\n\nThe code still reads the flag here:\n${calls.map((s) => `${s.file}:${s.line}: ${s.text}`).join('\n')}` : ''
@@ -203,22 +207,20 @@ export class Tools {
   /** The file to edit, or the answer that says why it can't be edited. */
   private editable(path: string): string | ToolResult {
     const file = this.workspace.find(path)
-    if (file === this.config.flagFile) return refuse({ rule: 'outside', message: "The server edits the flag file for you. Leave it out and send the other edits." })
+    if (file && this.flagFiles.includes(file)) return refuse({ rule: 'outside', message: "The server edits the flag file for you. Leave it out and send the other edits." })
     if (file && inSource(this.config, file)) return file
     if (file) return refuse({ rule: 'outside', message: `You can only change files in ${this.config.source.join(', ')}, not ${file}.` })
     return error(`There is no file ${path}, so nothing was changed.`)
   }
 
-  /** Takes the flag's entry out of the flag file, and looks for code that still reads the flag. */
-  private async updateFlagFile(): Promise<void> {
-    const { flagFile, fields } = this.config
-    const text = await this.workspace.read(flagFile)
-    await this.workspace.write(flagFile, readerFor(flagFile).remove(text, [this.flag.name], fields))
+  /** Takes the flag's entry out of every flag file, and looks for code that still reads the flag. */
+  private async updateFlagFiles(): Promise<void> {
+    await removeEntries(this.workspace, this.flagFiles, [this.flag.name], this.config)
     this.stillUsed = readsOf(this.flag.name, { ...this.config, target: this.workspace.target })
   }
 
   private async undoEdits(): Promise<void> {
-    await this.workspace.undo([...this.changed, this.config.flagFile])
+    await this.workspace.undo([...this.changed, ...this.flagFiles])
     this.changed.clear()
     this.check = null
     this.stillUsed = []
@@ -258,12 +260,17 @@ export class Tools {
   }
 }
 
+/** Cuts these flags out of the flag files. */
+export async function removeEntries(workspace: Workspace, files: string[], names: string[], { fields }: Config): Promise<void> {
+  for (const file of files) await workspace.write(file, readerFor(file).remove(await workspace.read(file), names, fields))
+}
+
 /** Where the code reads a flag, or may. A name in a comment or a CSS class doesn't count. */
 export const readsOf = (name: string, config: Config): Site[] => scanCode(config).usageOf(name).sites.filter((s) => s.how !== 'text')
 
 function describe(flag: Flag): string {
   const age = flag.age.days === null ? 'age unknown' : `last changed ${flag.age.source === 'at-least' ? 'at least ' : ''}${flag.age.days} days ago${flag.age.source === 'estimated' ? ' (counted from the date it was added)' : ''}`
-  // In words, because "on for 0%" gets misread.
-  const state = flag.rollout === 0 ? 'off for everyone' : flag.rollout === 100 ? 'on for everyone' : `on for ${flag.rollout}% of users`
-  return `${flag.name}: ${state}, ${age}${flag.permanent ? ', marked permanent (a kill switch)' : ''}`
+  const different = conflict(flag)
+  const facts = flag.rollout === null ? `not in the main flag file, but ${different}` : `${inWords(flag.rollout)}, ${age}${different ? `, but ${different}` : ''}`
+  return `${flag.name}: ${facts}${flag.permanent ? ', marked permanent (a kill switch)' : ''}`
 }
